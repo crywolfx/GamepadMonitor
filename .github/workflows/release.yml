@@ -1,0 +1,49 @@
+name: Build and publish Windows release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: pwsh
+        run: ./Build.ps1 -Test
+      - name: Package and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = 'outputs/GamepadMonitor.exe'
+          $version = [version](Get-Item $exe).VersionInfo.FileVersion
+          $tag = 'v' + $version.ToString(3)
+          $zip = "GamepadMonitor-$($version.ToString(3))-win-x64.zip"
+          Compress-Archive -LiteralPath $exe,'outputs/Manual.txt','outputs/SDL3-LICENSE.txt' -DestinationPath $zip
+          $notes = @'
+          适用于 Windows 10 / 11 x64。退出旧版后，将 **GamepadMonitor.exe** 放进可写的文件夹运行。首次运行会在同目录释放 SDL3.dll 和授权说明。ZIP 包另含中文使用说明。
+
+          ### 按键映射与配置
+          - **F2** 或「按键映射 → 配置命名」可以分别命名四个配置。名称保存在本机，托盘同步显示。清空后保存可恢复默认名。
+          - **Ctrl+M** 打开映射页。先按原键，松开后按目标键，继续录入即可在同一配置添加多条映射。支持正反面手柄图和手动选择。
+          - 修复接收器误报充电、设备重复识别和映射入口难找的问题。窗口失焦时暂停自动查询，回到前台刷新。
+
+          ### 支持范围
+          支持 USB、蓝牙和接收器输入监测。电量精度由设备上报决定。板载映射仅支持配置接口可唯一识别的黑武士 5 Pro 标准版（USB 或接收器，固件 7.1.5.4）。实机已验证配置读取和原始按键上报，配置切换、写入与回滚使用模拟设备验证。
+
+          ### SHA-256
+          '@
+          $notes | Set-Content work/notes.md -Encoding utf8
+          foreach ($file in @($exe, $zip)) {
+            '- **{0}** `{1}`' -f (Split-Path $file -Leaf), (Get-FileHash $file).Hash | Add-Content work/notes.md
+          }
+          gh release create $tag $exe $zip --target $env:GITHUB_SHA --title "手柄监测 $($version.ToString(3)) · 自定义配置名称" --notes-file work/notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
