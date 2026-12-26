@@ -1,0 +1,15 @@
+/outputs/
+/work/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.tmp
+*.log
+profile-names.txt
+映射方案/
+写入前备份/
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini
