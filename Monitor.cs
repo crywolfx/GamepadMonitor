@@ -33,7 +33,7 @@ public partial class MonitorForm: Form {
 
     public MonitorForm(EventWaitHandle evt){
         wake=evt;
-        Text="星枢 ORBIT 5.1.0";Name="PadWatch";
+        Text="星枢 ORBIT 5.2.0";Name="PadWatch";
         FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;
         DoubleBuffered=true;BackColor=Art.Ink(Art.Back);AutoScaleMode=AutoScaleMode.None;
         using(Graphics g=CreateGraphics()){
@@ -177,6 +177,7 @@ public partial class MonitorForm: Form {
     }
     protected override void OnMouseMove(MouseEventArgs e){
         base.OnMouseMove(e);int x=(int)(e.X/zoom),y=(int)(e.Y/zoom),h=Hit(x,y);
+        if(UpdateDrag(x,y))return;
         if(hover!=h){hover=h;Cursor=h>0?Cursors.Hand:Cursors.Default;Invalidate();}
         string t=h==1?"窗口置顶  Ctrl+T":h==2?"最小化到系统托盘":h==3?"收起到托盘 · 右键托盘图标可退出":h==4?"重新查询手柄  F5":h==7?"按键映射  Ctrl+M":"";
         if(editing && h>=10 && h<14)t=SlotName(h-10);
@@ -192,6 +193,7 @@ public partial class MonitorForm: Form {
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;
         int h=Hit((int)(e.X/zoom),(int)(e.Y/zoom));
+        if(overview && BeginDrag(h,(int)(e.X/zoom),(int)(e.Y/zoom)))return;
         if(h==-1){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
         else if(h==1){TopMost=!TopMost;Invalidate();}
         else if(h==2 || h==3)Hide();
@@ -235,7 +237,7 @@ static class Program {
     [STAThread] static void Main(string[] args){
         if(args.Length!=0){Environment.ExitCode=Maintenance.DriverEntry(args);return;}
         bool first;
-        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v51",out first)){
+        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v52",out first)){
             if(!first){wake.Set();return;}
             SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MonitorForm(wake));

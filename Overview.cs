@@ -12,7 +12,7 @@ public partial class MonitorForm {
     bool motion=SystemInformation.IsMenuAnimationEnabled;
     long inventoryDue,deltaDue,deltaStarted=-7000,inventoryStarted=-7000,padsDue;
     long slide=-999,drawerTime=-999,turn=-999;
-    int filter,page;
+    int filter;
     const int Rows=7;
     string message="",stamp="正在检测",openId="";
     TextBox query;
@@ -33,7 +33,7 @@ public partial class MonitorForm {
         query=new TextBox{Visible=false,BorderStyle=BorderStyle.None,MaxLength=60,AccessibleName="搜索设备",
             ForeColor=Art.Ink(White),BackColor=Art.Ink(Panel),Font=new Font("Microsoft YaHei UI",14*zoom,GraphicsUnit.Pixel)};
         query.SetBounds((int)(557*zoom),(int)(82*zoom),(int)(144*zoom),(int)(24*zoom));
-        query.TextChanged+=delegate{page=0;FilterItems();};
+        query.TextChanged+=delegate{ScrollTo(0,false);FilterItems();};
         query.GotFocus+=delegate{Invalidate();};query.LostFocus+=delegate{Invalidate();};
         Controls.Add(query);query.HandleCreated+=delegate{SetCue(query.Handle,0x1501,IntPtr.Zero,"搜索设备   Ctrl+F");};
         Shown+=delegate{HomeTab();};
@@ -42,12 +42,13 @@ public partial class MonitorForm {
         leavingPanel=false;
         if(busy)return;
         if(editing){LeaveEditor();if(editing)return;}
-        if(!overview){hub.Quit();reopen=true;}else{query.Clear();filter=page=0;FilterItems();}
+        if(!overview){hub.Quit();reopen=true;}else{query.Clear();filter=0;ScrollTo(0,false);FilterItems();}
         desk=picker=details=mapInfo=false;overview=true;hover=0;openId="";query.Visible=true;ActiveControl=null;
         inventoryDue=deltaDue=padsDue=deskNext=0;
         Animate();UpdateTitle();Invalidate();
     }
     void ExitOverview(){
+        CancelDrag();
         overview=false;leavingPanel=false;ReleaseFrames();openId="";query.Visible=false;hover=0;reopen=true;
         Animate();
     }
@@ -61,8 +62,8 @@ public partial class MonitorForm {
     void FilterItems(){
         listVersion++;
         visibleItems=catalog.Filter(filter,query==null?"":query.Text);
-        page=Math.Max(0,Math.Min(page,(visibleItems.Count-1)/Rows));
-        if(openId!="" && !visibleItems.Any(x=>x.Id==openId)){openId="";query.Visible=overview;}
+        if(scrollGoal>MaximumScroll || scrollY>MaximumScroll)ScrollTo(Math.Min(scrollGoal,MaximumScroll),false);
+        if(openId!="" && !visibleItems.Any(x=>x.Id==openId)){CancelDrag();openId="";query.Visible=overview;}
         Invalidate();
     }
     void Rebuild(){
@@ -80,7 +81,7 @@ public partial class MonitorForm {
             pins=next;message="";
         }catch{message="置顶保存失败，请检查程序目录权限。";}
         finally{try{if(File.Exists(tmp))File.Delete(tmp);}catch{}}
-        ClosePanel();page=0;Rebuild();
+        ClosePanel();ScrollTo(0,false);Rebuild();
     }
     void ReturnUI(Action a){
         try{BeginInvoke((Action)delegate{if(!closing)a();});}catch(InvalidOperationException){}
@@ -162,11 +163,12 @@ public partial class MonitorForm {
         message="";inventoryDue=deltaDue=padsDue=deskNext=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();
     }
     void ClosePanel(){
+        CancelDrag();
         if(openId!="" && motion && drawerCache!=null){leavingPanel=true;closeTime=clock.ElapsedMilliseconds;startFraction=Ease(drawerTime,195);}
         openId="";query.Visible=overview;ActiveControl=null;hover=0;Invalidate();}
-    void PageBy(int offset){if(openId!="" || offset<0 && page==0 || offset>0 && (page+1)*Rows>=visibleItems.Count)return;page+=offset;turn=clock.ElapsedMilliseconds;timer.Interval=16;FilterItems();}
-    void ChangeFilter(int index){filter=index;page=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;ClosePanel();leavingPanel=false;FilterItems();}
-    void OpenPanel(Item x){leavingPanel=false;openId=x.Id;StartPanel(x);query.Visible=false;drawerTime=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();}
+    void PageBy(int offset){if(openId=="")ScrollTo(scrollGoal+offset*Rows*56,true);}
+    void ChangeFilter(int index){filter=index;ScrollTo(0,false);turn=clock.ElapsedMilliseconds;timer.Interval=16;ClosePanel();leavingPanel=false;FilterItems();}
+    void OpenPanel(Item x){ScrollTo(scrollY,false);leavingPanel=false;openId=x.Id;StartPanel(x);query.Visible=false;drawerTime=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();}
     void Jump(Item x){
         if(x.Route==1){ShowDesk(false);ScanPads();var match=devices.FirstOrDefault(c=>c.Identity==x.Path);if(match!=null)SelectPad(match);}
         else if(x.Route>=2){
@@ -183,12 +185,13 @@ public partial class MonitorForm {
         }
         if(y>=71 && y<=112 && x>=748 && x<=872)return 401;
         if(y>=71 && y<=112 && x>=520 && x<=731)return x>700 && query.Text!=""?402:403;
+        if(x>=729 && x<872 && y>=119 && y<=155)return controlBusy?0:405;
         if(y>=121 && y<=160)for(int i=0;i<5;i++)if(x>=FilterX[i] && x<FilterX[i+1])return 410+i;
         if(x>=27 && x<=873 && y>=193 && y<585){
-            int row=(y-193)/56;
-            if(row+page*Rows<visibleItems.Count)return 430+row;
+            if(x>=854 && MaximumScroll>0)return 453;
+            int row=(y-193+scrollY%56)/56;
+            if(row+FirstRow<visibleItems.Count)return 430+row;
         }
-        if(y>=595 && y<637 && x>=710 && x<=875)return x<795?450:451;
         return 0;
     }
     void OverviewClick(int h){
@@ -196,8 +199,8 @@ public partial class MonitorForm {
         if(h==401)ForceOverview();
         if(h==402)query.Clear();if(h==403)query.Focus();
         if(h>=410 && h<415)ChangeFilter(h-410);
-        if(h>=430 && h<437)OpenPanel(visibleItems[page*Rows+h-430]);
-        if(h==450 || h==451)PageBy(h==450?-1:1);
+        if(h==405)QuickRepair(null);
+        if(h>=430 && h<438)OpenPanel(visibleItems[FirstRow+h-430]);
         if(h==460)ClosePanel();
         if(h==461 || h==462){
             var item=visibleItems.FirstOrDefault(a=>a.Id==openId);
@@ -206,17 +209,20 @@ public partial class MonitorForm {
         }
     }
     protected override void OnMouseWheel(MouseEventArgs e){
-        base.OnMouseWheel(e);if(overview && e.Delta!=0)PageBy(e.Delta<0?1:-1);
+        base.OnMouseWheel(e);if(overview && e.Delta!=0 && openId=="" && dragMode==0)ScrollTo(scrollGoal-e.Delta*84.0/120,true);
     }
     void OverviewKey(KeyEventArgs e){
         if(e.Control && e.KeyCode==Keys.F){ClosePanel();query.Focus();query.SelectAll();}
         else if(e.KeyCode==Keys.F5)ForceOverview();
+        else if(e.KeyCode==Keys.Escape && dragMode!=0)CancelDrag();
+        else if(e.KeyCode==Keys.Home && !query.Focused && openId=="")ScrollTo(0,true);
+        else if(e.KeyCode==Keys.End && !query.Focused && openId=="")ScrollTo(MaximumScroll,true);
         else if(e.KeyCode==Keys.PageDown)PageBy(1);
         else if(e.KeyCode==Keys.PageUp)PageBy(-1);
         else if(e.KeyCode==Keys.Escape){if(openId!="")ClosePanel();else if(query.Text!="")query.Clear();else if(query.Focused)ActiveControl=null;else Hide();}
         else if(e.Control && e.KeyCode==Keys.M)OpenEditor();
         else if(e.Control && e.KeyCode==Keys.T)TopMost=!TopMost;
-        else if(e.KeyCode==Keys.Enter && visibleItems.Count>0 && openId=="")OpenPanel(visibleItems[page*Rows]);
+        else if(e.KeyCode==Keys.Enter && visibleItems.Count>0 && openId=="")OpenPanel(visibleItems[FirstRow]);
         else return;
         e.SuppressKeyPress=true;
     }

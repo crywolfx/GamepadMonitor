@@ -7,8 +7,8 @@ using System.Text;
 using System.Windows.Forms;
 
 namespace PadWatch {
-internal enum Command { Properties, Driver, Restart, Enable, Disable, Scan, Settings, Optional, Recheck, Copy, More, Back, Sound, Jump }
-internal static class Maintenance {
+internal enum Command { Properties, Driver, Restart, Enable, Disable, Scan, Settings, Optional, Recheck, Copy, More, Back, Sound, Jump, Quick, Specific, Catalog }
+internal static partial class Maintenance {
     [StructLayout(LayoutKind.Sequential)]
     struct DevInfo {internal int Size;internal Guid ClassGuid;internal uint Instance;internal UIntPtr Reserved;}
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -52,6 +52,9 @@ internal static class Maintenance {
     internal static string Caption(Command c,Item x){
         switch(c){
             case Command.Properties:return "设备属性";
+            case Command.Catalog:return "复制微软目录链接";
+            case Command.Quick:return "一键修复";
+            case Command.Specific:return Specific(x,false);
             case Command.Driver:return "更新驱动";
             case Command.Restart:return "重启设备";
             case Command.Enable:return "启用设备";
@@ -69,13 +72,25 @@ internal static class Maintenance {
                     case "手柄":return "游戏控制器";case "鼠标":return "鼠标设置";case "键盘":return "键盘设置";
                     case "蓝牙":return "蓝牙设置";case "网络":return "网络设置";
                     case "存储":return "磁盘管理";case "打印":return "打印设置";
-                    case "影像":return "相机设置";case "显示器":case "显卡":return "显示设置";
+                    case "影像":return "访问权限";case "显示器":case "显卡":return "显示设置";
                     default:return x.Audio?"声音设置":"设备管理器";
                 }
         }
     }
     static void OpenSystem(string file,string args=""){
         Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,file),args){UseShellExecute=true});
+    }
+    internal static string Specific(Item x,bool uri){
+        switch(x.Kind){
+            case "存储":return uri?"storagesense":"容量与清理";
+            case "蓝牙":return uri?"connecteddevices":"配对与已连接设备";
+            case "影像":return uri?"camera":"相机画面";
+            case "网络":
+                bool wifi=x.Name.IndexOf("wi-fi",StringComparison.OrdinalIgnoreCase)>=0 || x.Name.IndexOf("wifi",StringComparison.OrdinalIgnoreCase)>=0 || x.Name.Contains("无线");
+                return wifi?(uri?"network-wifi":"无线网络"):(uri?"network-advancedsettings":"高级网络设置");
+            case "显示器":case "显卡":return uri?"display-advanced":"分辨率与刷新率";
+            default:return "";
+        }
     }
     internal static void OpenSettings(Item x,bool optional){
         string uri="";
@@ -100,6 +115,7 @@ internal static class Maintenance {
     }
     // A dedicated update wizard instance never initializes SDL, macros or the tray.
     internal static int DriverEntry(string[] args){
+        if(args.Length==2 && args[0]=="--repair")return RepairEntry(args[1]);
         if(args.Length!=2 || args[0]!="--update-driver")return 87;
         try{
             string id=Encoding.Unicode.GetString(Convert.FromBase64String(args[1]));

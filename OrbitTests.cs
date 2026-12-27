@@ -58,7 +58,7 @@ public partial class MonitorForm {
                 w.ChangeFilter(4);w.query.Text="虚拟";Require(w.visibleItems.Count==1,"find virtual device");
                 w.OpenPanel(w.visibleItems[0]);w.OverviewClick(461);
                 Require(w.catalog.Main.Any(x=>x.Id=="audio" && x.Pin),"pin a virtual endpoint");
-                w.query.Clear();w.PageBy(1);Require(w.page==1,"pagination");
+                w.query.Clear();w.PageBy(1);Require(w.scrollY==w.MaximumScroll && w.scrollY>0,"keyboard scroll");
                 w.nodes.RemoveAll(n=>n.Root==audio);w.Rebuild();
                 Require(!w.catalog.Main.Any(x=>x.Id==audio),"unplug removes stale status");
                 w.nodes.Add(new Node{Id="bad",Root="bad",Error=10,Class="Bluetooth",Name="Test adapter"});w.Rebuild();

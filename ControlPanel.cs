@@ -8,16 +8,16 @@ using System.ComponentModel;
 namespace PadWatch {
 public partial class MonitorForm {
     bool managing,controlBusy;
-    int controlEpoch,settingValue=-1;
+    int controlEpoch,settingValue=-1,secondaryValue=-1;
     string controlNote="";
     Item SelectedRow {get{return visibleItems.FirstOrDefault(v=>v.Id==openId);}}
     static bool HasSpeed(Item x){return x.Kind=="键盘" || x.Kind=="鼠标";}
     static bool HasBrightness(Item x){return x.Class=="Monitor";}
     void Note(string text){controlNote=text;controlEpoch++;Invalidate();}
     void StartPanel(Item row){
-        managing=false;settingValue=-1;controlNote="";controlEpoch++;
+        managing=false;settingValue=secondaryValue=-1;controlNote="";controlEpoch++;
         if(HasSpeed(row)){
-            try{settingValue=DeviceControls.Speed(row.Kind=="鼠标",0);}catch{}
+            try{settingValue=DeviceControls.Speed(row.Kind=="鼠标",0);secondaryValue=DeviceControls.Secondary(row.Kind=="鼠标");}catch{}
         }
         if(HasBrightness(row)){
             int epoch=controlEpoch;
@@ -42,22 +42,25 @@ public partial class MonitorForm {
         }else{
             buttons.Add(Maintenance.Primary(row));
             if(row.Error!=0){
-                buttons.Add(row.Error==28?Command.Optional:Command.Driver);
+                buttons.Add(row.Error==28?(DriverSource.Model(row.Id)!=""?Command.Catalog:Command.Optional):Command.Driver);
                 buttons.Add(Command.Recheck);
             }else{
                 if(row.Audio)buttons.Add(Command.Sound);
                 else if(row.Route>0)buttons.Add(Command.Settings);
+                else if(Maintenance.Specific(row,false)!="")buttons.Add(Command.Specific);
                 else if(Maintenance.CanCycle(row))buttons.Add(Command.Restart);
                 else buttons.Add(Command.Driver);
             }
             buttons.Add(Command.Properties);buttons.Add(Command.More);
+            if(Maintenance.Plan(row)!="")buttons.Insert(0,Command.Quick);
         }
         return buttons.Distinct().ToArray();
     }
     static int ActionTop(Item x,bool more){return more?244:x.Error!=0?307:353;}
     static int ControlCount(Item x){
         if(x.Error!=0)return 0;
-        if(HasSpeed(x)||HasBrightness(x))return 1;
+        if(HasSpeed(x))return 2;
+        if(HasBrightness(x))return 1;
         return Math.Min(x.Endpoints.Count,2);
     }
     int PanelHit(int x,int y){
@@ -67,14 +70,17 @@ public partial class MonitorForm {
         if(controlBusy)return 0;
         if(!managing){
             for(int i=0;i<ControlCount(row);i++){
-                if(y<216+60*i || y>=252+60*i)continue;
+                if(y<207+60*i || y>=264+60*i)continue;
+                if(y>=238+60*i && x>=473 && x<=739 && ReadValue(row,i)>=0)return 495+i;
                 if(HasSpeed(row)||HasBrightness(row)){if(settingValue<0)return 0;}
                 else if(row.Endpoints[i].Volume<0)return 0;
-                if(x>=653 && x<701)return 480+3*i;
-                if(x>=706 && x<754)return 481+3*i;
+                if(ReadValue(row,i)<0)return 0;
+                if(x>=653 && x<701 && y<238+60*i)return 480+3*i;
+                if(x>=706 && x<754 && y<238+60*i)return 481+3*i;
                 if(x>=761 && !HasSpeed(row) && !HasBrightness(row) && row.Endpoints.Count>i)return 482+3*i;
             }
         }
+        if(!managing && HasBrightness(row) && settingValue>=0 && row.Error==0 && y>=271 && y<307)return 487+Math.Min(2,(x-472)/134);
         int offset=y-ActionTop(row,managing);
         if(offset<0 || offset%47>=36 || x>=662 && x<679)return 0;
         int idx=offset/47*2+(x>=679?1:0);
@@ -85,6 +91,7 @@ public partial class MonitorForm {
         if(h==492){if(managing){managing=false;Note("");}else ClosePanel();return;}
         if(controlBusy)return;
         try{
+            if(h>=487 && h<=489 && HasBrightness(row)){SetValue(row,0,new[]{25,55,85}[h-487]);return;}
             if(h>=480 && h<486){Adjust(row,(h-480)/3,(h-480)%3);return;}
             var items=Actions(row,managing);
             if(h<470 || h>=470+items.Length)return;
@@ -92,26 +99,13 @@ public partial class MonitorForm {
         }catch(Exception ex){Note("未完成 · "+ex.Message);}
     }
     void Adjust(Item x,int channel,int button){
-        int dir=button==0?-1:1;
-        if(HasSpeed(x)){
-            bool mouse=x.Kind=="鼠标";
-            settingValue=DeviceControls.Speed(mouse,dir);
-            Note(mouse?"已调整 Windows 指针速度，适用于全部鼠标":"已调整 Windows 按键重复速度，适用于全部键盘");
-            return;
+        if(channel>=ControlCount(x))return;
+        if(button==2 && !HasSpeed(x) && !HasBrightness(x)){
+            var ep=x.Endpoints[channel];
+            Schedule(x,()=>AudioInfo.Adjust(ep.Id,0,!ep.Muted),true);return;
         }
-        if(HasBrightness(x)){
-            if(settingValue<0){Note("正在读取或此显示器不支持亮度控制。");return;}
-            Schedule(x,delegate{
-                int value=DeviceControls.Brightness(x.Id,5*dir);
-                ReturnUI(delegate{if(openId==x.Id)settingValue=value;});
-                return value<0?"未能确认亮度，请检查显示器 DDC/CI 设置":"显示器亮度已读取 · "+value+"%";
-            },false);
-            return;
-        }
-        if(channel>=x.Endpoints.Count)return;
-        var ep=x.Endpoints[channel];
-        if(ep.Volume<0){Note("通道不支持调节，请打开声音设置。");return;}
-        Schedule(x,()=>AudioInfo.Adjust(ep.Id,button==2?0:dir*5,!ep.Muted),true);
+        int old=ReadValue(x,channel);
+        if(old>=0)SetValue(x,channel,DeviceControls.Change(old,button==0?-1:1,Minimum(x,channel),Maximum(x,channel)));
     }
     void Schedule(Item row,Func<string> action,bool refresh){
         if(refresh)inventoryRevision++;
@@ -137,9 +131,21 @@ public partial class MonitorForm {
         switch(command){
             case Command.Settings:case Command.Optional:Maintenance.OpenSettings(row,command==Command.Optional);return;
             case Command.More:managing=true;Note("");return;
+            case Command.Catalog:
+                string model=DriverSource.Model(row.Id);
+                if(model!=""){
+                    Clipboard.SetText("https://www.catalog.update.microsoft.com/Search.aspx?q="+Uri.EscapeDataString(model));
+                    Note("已复制微软更新目录链接，粘贴到浏览器查找驱动。");
+                }
+                return;
+            case Command.Quick:QuickRepair(row);return;
+            case Command.Specific:
+                string uri=Maintenance.Specific(row,true);
+                if(uri!="")System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:"+uri){UseShellExecute=true});
+                return;
             case Command.Sound:
                 ChangeFilter(2);query.Clear();
-                if(row.Endpoints.Count>0){int index=visibleItems.FindIndex(v=>v.Id==row.Endpoints[0].Id);if(index>=0)page=index/Rows;}
+                if(row.Endpoints.Count>0){int index=visibleItems.FindIndex(v=>v.Id==row.Endpoints[0].Id);if(index>=0)ScrollTo(index*56,false);}
                 return;
             case Command.Jump:Jump(row);return;
             case Command.Properties:Maintenance.Properties(Handle,id);inventoryDue=0;return;
@@ -178,7 +184,7 @@ public partial class MonitorForm {
     }
     void DrawControls(Art a,Item row){
         a.Box(442,53,458,595,0,Panel);a.Stroke(Line,1,442,53,442,647);
-        a.Text(managing?"管理与修复":"设备控制",473,86,15,Sub,true);a.Text("×",849,86,23,White,false,1);
+        a.Text(managing?"管理与修复":PanelTitle(row),473,86,15,Jade,true);a.Text("×",849,86,23,White,false,1);
         Symbol(a,row.Kind,473,119,Jade);
         a.Text(FitDesk(a,row.Name,352,19),515,132,19,White,true);
         a.Text(FitDesk(a,row.Kind+"   ·   "+row.Link+"   ·   "+row.Status,282,14),473,173,14,row.Alert?Orange:Sub);
@@ -188,36 +194,13 @@ public partial class MonitorForm {
             a.Text(FitDesk(a,Maintenance.Target(row),390,14),473,220,14,Sub);
         }else if(row.Error!=0){
             a.Text(FitDesk(a,row.Why,393,14),473,223,14,Orange,true);
-            string remedy=row.Error==14?"保存工作并自行重启电脑，之后再重新检测。":row.Error==28?"在更新向导中搜索匹配驱动，或查看可选更新。":
+            string remedy=row.Error==14?"保存工作并自行重启电脑，之后再重新检测。":row.Error==28?"先匹配本机驱动，缺失时再查询 Windows 更新。":
                 row.Error==22?"启用设备后重新检查 Windows 状态。":
                 Maintenance.CanCycle(row)?"先重启该设备，若仍异常再检查驱动。":"请先查看该设备的 Windows 属性及驱动。";
             a.Text(remedy,473,256,14,White);
             a.Text(FitDesk(a,Maintenance.Target(row),390,13),473,282,13,Muted);
         }else{
-            int count=ControlCount(row);
-            for(int i=0;i<count;i++){
-                int y=216+60*i,id=480+i*3;
-                bool speed=HasSpeed(row),brightness=HasBrightness(row);
-                string text;
-                bool can;
-                if(speed || brightness){
-                    string title=brightness?"亮度":row.Kind=="鼠标"?"指针速度":"重复速度";
-                    text=title+"    "+(settingValue<0?"—":settingValue+(brightness?"%":row.Kind=="鼠标"?" / 20":" / 31"));can=settingValue>=0;
-                    a.Text(brightness?"DDC/CI":"系统全局",817,y+18,13,Sub,false,1);
-                }else{
-                    Node ep=row.Endpoints[i];can=ep.Volume>=0;
-                    text=(ep.Default?"默认":"")+ep.Role+"   "+(can?ep.Volume+"%":"—");
-                    PanelButton(a,id+2,ep.Muted?"取消静音":"静音",761,y,107,ep.Muted,false,!can||controlBusy);
-                }
-                a.Text(text,473,y+18,15,White,true);
-                PanelButton(a,id,"−",653,y,48,false,false,!can||controlBusy);
-                PanelButton(a,id+1,"＋",706,y,48,false,false,!can||controlBusy);
-            }
-            if(count==0){
-                a.Text(FitDesk(a,row.Why,386,14),473,230,14,White);
-                a.Text(FitDesk(a,row.Source!=""?row.Source:"可在设备属性中管理当前设备及驱动。",386,14),473,266,14,Sub);
-            }else if(count==1)a.Text(FitDesk(a,HasSpeed(row)?"此设置对同类键鼠全局生效。":HasBrightness(row)?"每次调节约 5%，需显示器支持 DDC/CI。":row.Why,390,14),473,281,14,Sub);
-            a.Text(row.Receiver?"接收器已接入，设备在线状态尚未确认。":row.Low?"电量偏低，请及时充电。":row.Audio?"音量与静音作用于对应 Windows 通道。":"快捷操作",473,327,13,row.Low?Orange:Muted);
+            DrawDeviceSettings(a,row);
         }
         int top=ActionTop(row,managing);
         Command[] commands=Actions(row,managing);

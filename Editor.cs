@@ -32,7 +32,7 @@ public partial class MonitorForm {
         focused=active;levelStart=-1;if(active && overview)inventoryDue=deltaDue=deskNext=padsDue=0;if(active && desk)deskNext=0;
         if(active && overview && !controlBusy && !managing && SelectedRow!=null &&
            (HasBrightness(SelectedRow) || HasSpeed(SelectedRow)))StartPanel(SelectedRow);
-        if(!active){StopStream();hub.Quit();reopen=true;state=new Pad();hasInput=false;slot=-1;}
+        if(!active){CancelDrag();StopStream();hub.Quit();reopen=true;state=new Pad();hasInput=false;slot=-1;}
         else{resuming=true;nextCheck=nextSlot=0;timer.Interval=16;}
         UpdateTitle();Invalidate();
     }
@@ -46,14 +46,14 @@ public partial class MonitorForm {
         }
         if(desk){
             var k=Chosen(false,false);var m=Chosen(true,false);
-            Text="星枢 ORBIT 5.1.0 · 键盘与鼠标";
+            Text="星枢 ORBIT 5.2.0 · 键盘与鼠标";
             tray.Text="星枢 ORBIT · 键盘 "+(k==null?"—":k.Level)+"  鼠标 "+(m==null?"—":m.Level)+(focused?"":" · 上次读取");
             tray.Icon=Icon;return;
         }
         tray.Icon=trayIcon??Icon;
         string s=focused?current.Summary:"已暂停  ·  "+(current.OK?"上次 "+current.Stamp.ToString("HH:mm")+" "+current.Battery:"等待刷新");
         tray.Text=TrimText(DeviceName+" · "+s,60);
-        Text="星枢 ORBIT 5.1.0 · "+tray.Text+(focused?" · "+InputInfo:"");
+        Text="星枢 ORBIT 5.2.0 · "+tray.Text+(focused?" · "+InputInfo:"");
     }
     void InitEditor(ContextMenuStrip menu){
         Activated+=delegate{SetFocusState(true);};

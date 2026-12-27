@@ -61,12 +61,16 @@ internal class Item {
         var x=new Item{Id=n.Id,Name=n.Name,Kind=KindOf(n),Class=n.Class,Link=n.Link,Error=n.Error,Default=n.Default,Active=n.Role!="",
             Audio=n.Class=="AudioEndpoint" || n.Class=="MEDIA",Note=n.Role!=""?Channel(n):n.Class};
         if(n.Role!="")x.Endpoints.Add(n);
+        if(n.Error==28 && DriverSource.Description(n.Id)!=""){
+            x.Name=DriverSource.Description(n.Id);x.Source="缺少驱动 · "+n.Class;
+            if(x.Name.StartsWith("Realtek"))x.Kind="网络";
+        }
         if(n.Power>=0){x.Value=n.Power;x.Level=x.Value+"%";x.Source="Windows 电量属性";}
         if(x.Link==""){
             string bus=n.Id.Split('\\')[0];
             x.Link=bus=="SWD"?"软件接口":bus=="DISPLAY"?"显示接口":bus=="BTHENUM"?"蓝牙":bus;
         }
-        if(n.Error!=0 && (x.Name==n.Class+" 设备" || x.Name=="Unknown device")){
+        if(n.Error!=0 && x.Source=="" && (x.Name==n.Class+" 设备" || x.Name=="Unknown device")){
             var fields=n.Id.Split('\\');
             if(fields.Length>1 && (fields[0]=="ACPI" || fields[0]=="PCI"))x.Name=fields[0]+" · "+fields[1].Split('&')[0];
         }

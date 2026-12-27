@@ -10,6 +10,7 @@ internal sealed class Node {
     internal int Error,Power=-1;
     internal bool Default,Muted;
     internal int Volume=-1;
+    internal string[] Hardware=new string[0];
 }
 internal static class Inventory {
     const string CM="cfgmgr32.dll";
@@ -52,7 +53,8 @@ internal static class Inventory {
         uint dev;string link;
         return CM_Locate_DevNodeW(out dev,id,0)==0?Root(dev,id,out link):id;
     }
-    internal static List<Node> Scan(){
+    internal static List<Node> Scan(){return ScanCore(false);}
+    internal static List<Node> ScanCore(bool ids){
         uint len;char[] all=null;
         for(int i=0;i<3;i++){
             if(CM_Get_Device_ID_List_SizeW(out len,IntPtr.Zero,256)!=0 || len==0 || len>16000000)break;
@@ -64,6 +66,7 @@ internal static class Inventory {
             uint dev,status,problem;
             if(CM_Locate_DevNodeW(out dev,path,0)!=0 || CM_Get_DevNode_Status(out status,out problem,dev,0)!=0)continue;
             var d=new Node{Id=path.ToUpperInvariant(),Class=Name(dev,8),Name=Name(dev,13),Error=(int)problem};
+            if(ids)d.Hardware=(Name(dev,2)+"\0"+Name(dev,3)).Split(new[]{'\0'},StringSplitOptions.RemoveEmptyEntries);
             d.Description=Name(dev,1);if(d.Name=="")d.Name=d.Description;
             if(d.Class=="")d.Class="其他";
             if(d.Id.StartsWith("USB\\VID_") && !d.Id.Contains("&MI_") && !d.Id.Contains("&LAMPARRAY")){

@@ -5,8 +5,8 @@ using System.Security.Cryptography;
 
 [assembly:AssemblyTitle("星枢 ORBIT")]
 [assembly:AssemblyProduct("星枢 ORBIT")]
-[assembly:AssemblyVersion("5.1.0.0")]
-[assembly:AssemblyFileVersion("5.1.0.0")]
+[assembly:AssemblyVersion("5.2.0.0")]
+[assembly:AssemblyFileVersion("5.2.0.0")]
 
 namespace PadWatch {
 internal static class EmbeddedSDL {

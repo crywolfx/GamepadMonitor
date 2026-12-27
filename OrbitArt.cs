@@ -53,6 +53,9 @@ public partial class MonitorForm {
         a.Box(745,72,127,38,10,hover==401?0x25433f:0x183230,0x28534c);
         if(!frozen)RefreshSymbol(a);
         a.Text(Working?"刷新中":"刷新设备",788,91,14,Jade,true);
+        int failures=catalog.Issues.Count(d=>d.Error!=0);
+        a.Box(729,119,143,36,10,controlBusy?Line:hover==405?0x35564f:0x203936);
+        a.Text(repairing?"修复中…":"一键修复"+(failures>0?"  "+failures:""),800,137,14,controlBusy?Muted:Jade,true,1);
         int[] counts={total,catalog.Main.Count(x=>x.Wireless||x.Value>=0),catalog.Sound.Count,catalog.Issues.Count,catalog.All.Count};
         for(int i=0;i<5;i++){
             int x=FilterX[i];bool on=filter==i;
@@ -71,13 +74,17 @@ public partial class MonitorForm {
             a.Text(inventoryBusy?"正在整理设备…":query.Text!=""?"没有匹配的设备":filter==3?"没有需要关注的设备":"暂无设备",450,385,18,White,true,1);
             a.Text(query.Text!=""?"清空搜索或切换分类试试":"设备接入后会自动更新",450,421,14,Sub,false,1);
         }
-        for(int i=0;i<Rows && page*Rows+i<visibleItems.Count;i++){
-            var x=visibleItems[page*Rows+i];
-            float progress=Ease(turn+i*18,260);
-            int y=221+i*56;
-            if(i>0)a.Stroke(0x222e40,1,47,y-28,853,y-28);
-            if(hover==430+i)a.Box(33,y-25,834,50,8,0x1c2a3e);
-            var state=a.g.Save();a.g.TranslateTransform(0,(1-progress)*6);
+        if(!frozen)DrawList(a,0,false);
+        a.Text(message!=""?message:!focused?"后台已暂停 · 返回窗口后自动刷新":stamp+"   ·   "+(filter==4?"Windows 设备节点，包含虚拟接口和驱动":filter==3?"低电量与 Windows 设备问题":"点选设备进行控制或修复，滚轮连续滚动"),29,615,13,Muted);
+        if(!frozen && openId!=""){
+            var x=visibleItems.FirstOrDefault(m=>m.Id==openId);
+            if(x!=null)InfoPanel(a,x);
+        }
+    }
+    void DrawRow(Art a,Item x,int index,int y,bool hot){
+            if(index>0)a.Stroke(0x222e40,1,47,y-28,853,y-28);
+            if(hot)a.Box(33,y-25,834,50,8,0x1c2a3e);
+            var state=a.g.Save();
             int hue=x.Kind=="手柄"?0xa49aff:x.Kind=="耳机"||x.Kind=="麦克风"?Jade:x.Kind=="鼠标"?0x87cfff:x.Kind=="键盘"?0xf0be84:x.Kind=="音频"?0xf59da5:Blue;
             if(x.Error>0)hue=Orange;
             Symbol(a,x.Kind,47,y-13,hue);
@@ -90,23 +97,14 @@ public partial class MonitorForm {
                 int c=x.Low?Orange:Jade;
                 a.Num(x.Level,610,y,16,White,true);
                 a.Box(693,y-3,116,6,3,0x344255);
-                a.Box(693,y-3,116*x.Value*progress/100f,6,3,c);
+                a.Box(693,y-3,116*x.Value/100f,6,3,c);
             }else if(x.Level!="" && filter!=2)a.Text(x.Level,610,y,14,White,true);
             else{
                 string note=x.Error>0?x.Error==10?"无法启动 · 处理":x.Error==28?"缺少驱动 · 处理":"查看处理方式":x.Receiver?"电量未上报":
                     x.Note!=""?x.Note:x.Wireless?"电量未上报":x.Kind=="显示器"?"显示输出":x.Kind=="存储"?"系统已识别":"设备控制";
                 a.Text(FitDesk(a,note,214,13),610,y,13,x.Alert?Orange:Sub);
             }
-            a.Stroke(hover==430+i?Jade:Muted,1.55f,842,y-4,846,y,842,y+4);a.g.Restore(state);
-        }
-        a.Text(message!=""?message:!focused?"后台已暂停 · 返回窗口后自动刷新":stamp+"   ·   "+(filter==4?"Windows 设备节点，包含虚拟接口和驱动":filter==3?"低电量与 Windows 设备问题":"点选设备进行控制或修复，滚轮翻页"),29,615,13,Muted);
-        int pages=Math.Max(1,(visibleItems.Count+Rows-1)/Rows);
-        a.Num((page+1)+"   /   "+pages,791,614,14,White,true,1);
-        a.Stroke(page==0?Line:Sub,1.8f,740,609,735,614,740,619);a.Stroke(page+1==pages?Line:Sub,1.8f,841,609,846,614,841,619);
-        if(!frozen && openId!=""){
-            var x=visibleItems.FirstOrDefault(m=>m.Id==openId);
-            if(x!=null)InfoPanel(a,x);
-        }
+            a.Stroke(hot?Jade:Muted,1.55f,842,y-4,846,y,842,y+4);a.g.Restore(state);
     }
     void InfoPanel(Art a,Item x){
         using(var b=new SolidBrush(Color.FromArgb(140,4,9,17)))a.g.FillRectangle(b,0,53,900,595);

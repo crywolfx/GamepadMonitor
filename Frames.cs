@@ -14,6 +14,7 @@ public partial class MonitorForm {
     string pageToken="",drawerToken="";
     float startFraction;
     void ReleaseFrames(){
+        ClearTiles();
         if(pageCache!=null)pageCache.Dispose();
         if(drawerCache!=null)drawerCache.Dispose();
         pageCache=drawerCache=null;pageToken=drawerToken="";
@@ -22,7 +23,7 @@ public partial class MonitorForm {
     void QueueFrame(){
         if(frameQueued || !motion || closing || !focused || !Visible)return;
         long now=clock.ElapsedMilliseconds;
-        bool anim=now-slide<230 || overview && (now-turn<230 || (openId!="" && now-drawerTime<210) || leavingPanel);
+        bool anim=now-slide<230 || overview && (now-turn<230 || (openId!="" && now-drawerTime<210) || leavingPanel || scrolling);
         bool spinner=overview && openId=="" && Working;
         if(!anim && !spinner)return;
         frameQueued=true;
@@ -41,7 +42,7 @@ public partial class MonitorForm {
         });
     }
     void CachePage(){
-        string key=listVersion+"|"+(openId=="" || hover<4?hover:0)+"|"+focused+"|"+query.Focused+"|"+Working+"|"+TopMost+"|"+message+"|"+stamp;
+        string key=listVersion+"|"+(hover<430 || hover==453?hover:0)+"|"+focused+"|"+query.Focused+"|"+Working+"|"+TopMost+"|"+message+"|"+stamp+"|"+controlBusy;
         if(pageCache!=null && pageCache.Size!=ClientSize)ReleaseFrames();
         if(pageCache!=null && pageToken==key)return;
         if(pageCache==null)pageCache=new Bitmap(ClientSize.Width,ClientSize.Height,PixelFormat.Format32bppPArgb);
@@ -60,6 +61,7 @@ public partial class MonitorForm {
         drawerToken=key;
     }
     void PaintDashboard(Graphics g){
+        AdvanceScroll();
         CachePage();
         var mode=g.CompositingMode;g.CompositingMode=CompositingMode.SourceCopy;
         long now=clock.ElapsedMilliseconds;
@@ -75,6 +77,7 @@ public partial class MonitorForm {
         g.CompositingMode=mode;
         var st=g.Save();g.ScaleTransform(zoom,zoom);
         var art=new Art(g);RefreshSymbol(art);
+        DrawList(art,shift/zoom,true);
         if(motion && now-slide<210){
             float amount=Ease(slide,210)*42;
             art.Box(314,40,46,4,0,0x151e2b);art.Box(337-amount/2,41,amount,2,1,Jade);
