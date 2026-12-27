@@ -33,7 +33,7 @@ public partial class MonitorForm: Form {
 
     public MonitorForm(EventWaitHandle evt){
         wake=evt;
-        Text="手柄监测 3.1.0";Name="PadWatch";
+        Text="外设助手 4.0.0";Name="PadWatch";
         FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;
         DoubleBuffered=true;BackColor=Art.Ink(Art.Back);AutoScaleMode=AutoScaleMode.None;
         using(Graphics g=CreateGraphics()){
@@ -45,9 +45,10 @@ public partial class MonitorForm: Form {
         }
         Icon=Art.IconFor(-1);
         int corner=2;DwmSetWindowAttribute(Handle,33,ref corner,4);
-        tray=new NotifyIcon(){Text="飞智手柄监测",Icon=Icon};
+        tray=new NotifyIcon(){Text="外设助手",Icon=Icon};
         ContextMenuStrip menu=new ContextMenuStrip();
         menu.Items.Add("显示监测窗口",null,delegate{RestoreWindow();});
+        InitDesk(menu);
         InitEditor(menu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出监测",null,delegate{Close();});
@@ -78,6 +79,7 @@ public partial class MonitorForm: Form {
             if(timer.Interval!=350)timer.Interval=350;
             return;
         }
+        if(desk){timer.Interval=300;RefreshDesk(false);return;}
         int period=visible && !details?16:visible?150:450;
         if(timer.Interval!=period)timer.Interval=period;
         if(now>=nextSlot && !editing && !busy){
@@ -156,7 +158,8 @@ public partial class MonitorForm: Form {
         catch(ExternalException){MessageBox.Show("剪贴板正忙，请稍后再试。");}
     }
     int Hit(int x,int y){
-        if(y<51){if(x>848)return 3;if(x>799)return 2;if(x>741)return 1;return -1;}
+        if(y<51){if(x>=306 && x<594 && y>=8 && y<=44)return x<450?300:301;if(x>848)return 3;if(x>799)return 2;if(x>741)return 1;return -1;}
+        if(desk)return DeskHit(x,y);
         if(editing)return EditorHit(x,y);
         if(picker)return PickerHit(x,y);
         if(details){
@@ -177,7 +180,7 @@ public partial class MonitorForm: Form {
         if(editing && h>=10 && h<14)t=SlotName(h-10);
         if(h==58 || h==206)t="编辑四个本地名称  F2";
         if(h>=100 && h<124)t=Profile.Names[Profile.Source(h-100)]+"    ·    点击模拟按下";
-        if(active!=null && !details && !editing && !picker && y>=150 && y<=319){
+        if(!desk && active!=null && !details && !editing && !picker && y>=150 && y<=319){
             if(x>=460 && x<874)t=IsGeneric?"最近 30 次采样时，能读到此设备输入的比例。无法换算为信号强度。":"接收器或手柄对状态查询的有效应答比例，最多统计最近 30 次。无法换算成无线信号强度或游戏丢包率。";
             if(x>=26 && x<440)t=IsGeneric?"优先显示 Windows 蓝牙电量或设备报告的电量，无法读取时显示未知。":"电量按 5 格上报，每格约 20%。充电状态由手柄提供。";
         }
@@ -191,6 +194,8 @@ public partial class MonitorForm: Form {
         else if(h==1){TopMost=!TopMost;Invalidate();}
         else if(h==2)Hide();
         else if(h==3)Close();
+        else if(h==300 || h==301)ShowDesk(h==301);
+        else if(desk)DeskClick(h);
         else if(picker)PickerClick(h);
         else if(h==60){mapInfo=false;picker=true;pickerPage=0;hover=0;nextSlot=0;Invalidate();}
         else if(h==4)Manual();
@@ -201,6 +206,15 @@ public partial class MonitorForm: Form {
     }
     protected override void OnKeyDown(KeyEventArgs e){
         base.OnKeyDown(e);
+        if(e.Control && e.KeyCode==Keys.K){ShowDesk(true);return;}
+        if(desk){
+            if(e.KeyCode==Keys.F5)RefreshDesk(true);
+            if(e.KeyCode==Keys.Escape)ShowDesk(false);
+            if(e.Control && e.KeyCode==Keys.N)EditMacro(-1,false);
+            if(e.Control && e.KeyCode==Keys.M)OpenEditor();
+            if(e.Control && e.KeyCode==Keys.T)TopMost=!TopMost;
+            return;
+        }
         if(e.KeyCode==Keys.F2)RenameSlots();
         if(e.KeyCode==Keys.F5){if(editing)StartAction(-1,false,false);else Manual();}
         if(e.Control && e.KeyCode==Keys.M)OpenEditor();

@@ -1,12 +1,12 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 
-[assembly:AssemblyTitle("Gamepad Monitor")]
-[assembly:AssemblyProduct("Gamepad Monitor")]
-[assembly:AssemblyVersion("3.1.0.0")]
-[assembly:AssemblyFileVersion("3.1.0.0")]
+[assembly:AssemblyTitle("外设助手")]
+[assembly:AssemblyProduct("外设助手")]
+[assembly:AssemblyVersion("4.0.0.0")]
+[assembly:AssemblyFileVersion("4.0.0.0")]
 
 namespace PadWatch {
 internal static class EmbeddedSDL {

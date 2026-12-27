@@ -1,10 +1,21 @@
-手柄监测 3.1.0    |    Windows 10 / 11 x64
+﻿外设助手 4.0.0    |    Windows 10 / 11 x64
 
 启动
-双击 GamepadMonitor.exe。单文件版首次运行会在同目录释放 SDL3.dll 和授权说明，请保持文件夹可写。无需安装、管理员权限、网络或飞智空间站。建议退出旧版后再运行。托盘图标会保留上次读数，失焦后暂停自动检测，回到前台自动刷新。
+双击 PeripheralAssistant.exe。单文件版首次运行会在同目录释放 SDL3.dll 和授权说明，请保持文件夹可写。无需安装、管理员权限、网络或飞智空间站。建议退出旧版后再运行。托盘图标会保留上次读数，失焦后暂停自动检测，回到前台自动刷新。
 旧版本的自定义方案可将「映射方案」文件夹复制到新版程序目录。请在本地可写的普通文件夹运行，保存方案和写入前备份会用到这个位置。
 
-连接与选择
+键盘与鼠标
+• 点击顶部「键盘与鼠标」或按 Ctrl+K。点击卡片切换同类设备。每 60 秒自动查询，失焦后暂停，回到前台重新查询。F5 可手动刷新。
+• 罗技 G Pro Wireless 通过 LIGHTSPEED 接收器读取电压。≈ 表示估算。键盘支持兼容 PMO Hub 协议的 Wave75 和部分 VIA 固件。多个型号共用 36B0:3002 接收器，只有识别到配对型号才显示具体名称。测试接收器没有返回电量，解析使用模拟回包验证。Windows 提供电量的蓝牙键鼠也可显示百分比。
+• 设备休眠或固件未开放查询时，尝试按键或移动鼠标后刷新。仍无应答时显示「电量未上报」，不会把 USB 接收器供电当成正在充电。
+
+创建键鼠宏
+1. 按 Ctrl+N 或点「新建宏」，输入名称。点「触发键」旁的「按键录入」，按下 F 键或组合键。鼠标中键、侧键请在录入按钮上按下。也可下拉选择。Esc 取消本次录入。
+2. 在「动作键」一行录入或选中动作。设置步后间隔，点「添加步骤」。继续添加即可形成序列。选中已有步骤可替换、上移、下移或移除。每条最多 32 步，重复 1 到 10 次，计划间隔总计不超过 60 秒。
+3. 保存后点「启用宏」，核对并确认。所有键鼠共享触发键，绑定后会占用原按键功能。在其他应用中松开触发键执行，切换前台窗口会中止序列。首次请在空白文档试用。游戏或高权限窗口可能屏蔽模拟输入。
+4. Ctrl+Alt+Pause 或托盘菜单关闭全部宏。编辑、退出或重启程序时默认停用。宏是电脑端功能，存放在程序旁的 macros.tsv。只有主动启用的宏在后台响应，电量查询仍暂停。
+
+手柄连接与选择
 • USB 连接时用可传输数据的线。飞智黑武士 5 Pro 使用 PC 模式。若同时连接同型号接收器和线缆，可能无法唯一识别映射接口，建议只保留要使用的接口。
 • 蓝牙连接先用 Windows 系统设置配对。选择游戏手柄原生模式。黑武士 5 Pro 可能以 Xbox Wireless Controller 名称出现，软件不会把所有同名设备都当作飞智。触屏映射模式不提供常规游戏手柄输入。
 • 2.4 GHz 使用手柄配套的接收器。插入后唤醒手柄。仅插入接收器时不一定能读到手柄状态。
@@ -46,7 +57,7 @@ Ctrl+M 打开映射，F5 刷新或重读，Ctrl+T 置顶，Ctrl+L 连接记录�
 若接口占用或没有应答，请唤醒手柄，退出其他配置工具，确认 PC 模式后重试。如果程序异常退出导致按键上报未关闭，请重新连接手柄。
 
 编译
-源码解压到普通目录，在 Windows PowerShell 中执行 .\Build.ps1。使用系统 .NET Framework 4.8 的 64 位 C# 编译器生成 GamepadMonitor.exe，构建脚本会校验并嵌入 SDL3.dll。
+源码解压到普通目录，在 Windows PowerShell 中执行 .\Build.ps1。使用系统 .NET Framework 4.8 的 64 位 C# 编译器生成 PeripheralAssistant.exe，构建脚本会校验并嵌入 SDL3.dll。
 
 协议与布局资料
 https://github.com/FilipVajgand/openvader/blob/main/docs/PROTOCOL.md
@@ -62,3 +73,11 @@ https://github.com/nmkha16/battery-deck
 
 
 
+
+
+键鼠接口资料
+https://github.com/Logitech/cpg-docs/tree/master/hidpp20
+https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c
+https://github.com/ahizechi/Battery/blob/main/src/drivers/via_dongle.cpp
+https://github.com/wushuai0802/myfinder-device-battery/blob/main/engine/providers/pmo_keyboard.py
+https://www.pmolab.cn/col.jsp?id=113

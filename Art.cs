@@ -52,9 +52,26 @@ public class Art {
         Text(s,x,y,sz,c,bold,align,"Segoe UI");
     }
     public void Logo(float x,float y,float w){
-        GraphicsState s=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(w/32,w/32);
-        Box(0,0,32,32,9,0x91adff);
-        Stroke(0x0f1930,2.8f,5,17,10,17,14,8,18,24,22,14,24,17,27,17);
+        GraphicsState s=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(w/64,w/64);
+        using(var body=Shape(2,2,60,60,16))
+        using(var rim=new LinearGradientBrush(new PointF(0,0),new PointF(64,64),Ink(0xacf6ff),Ink(0x384fde)))
+        using(var face=Shape(3,3,58,53,15))
+        using(var glass=new LinearGradientBrush(new PointF(0,0),new PointF(61,61),Ink(0x42e5ea),Ink(0x5234d7))){
+            glass.InterpolationColors=new ColorBlend{Colors=new[]{Ink(0x3ce4db),Ink(0x3693ff),Ink(0x5332dc)},Positions=new float[]{0f,.48f,1f}};
+            g.FillPath(rim,body);g.FillPath(glass,face);
+        }
+        using(var cap=Shape(9,8,46,43,11))
+        using(var dark=new LinearGradientBrush(new PointF(8,7),new PointF(56,53),Ink(0x213a78),Ink(0x101733)))
+        using(var edge=new Pen(Color.FromArgb(140,215,251,255),1.1f)){
+            g.FillPath(dark,cap);g.DrawPath(edge,cap);
+        }
+        using(var bolt=new GraphicsPath())
+        using(var light=new LinearGradientBrush(new PointF(32,12),new PointF(32,48),Ink(0xffffff),Ink(0x57ffe0))){
+            bolt.AddPolygon(new PointF[]{new PointF(32,14),new PointF(42,14),new PointF(34,26),new PointF(45,26),new PointF(25,46),new PointF(29,33),new PointF(19,33)});
+            using(var glow=new Pen(Color.FromArgb(44,102,253,248),3f)){glow.LineJoin=LineJoin.Round;g.DrawPath(glow,bolt);}
+            g.FillPath(light,bolt);
+        }
+        Stroke(0xacccff,1.6f,26,57.7f,38,57.7f);
         g.Restore(s);
     }
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
@@ -138,4 +155,3 @@ public class Art {
     }
 }
 }
-

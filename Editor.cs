@@ -29,16 +29,23 @@ public partial class MonitorForm {
     }
     void SetFocusState(bool active){
         if(focused==active)return;
-        focused=active;levelStart=-1;
+        focused=active;levelStart=-1;if(active && desk)deskNext=0;
         if(!active){StopStream();hub.Quit();reopen=true;state=new Pad();hasInput=false;slot=-1;}
         else{resuming=true;nextCheck=nextSlot=0;timer.Interval=16;}
         UpdateTitle();Invalidate();
     }
     void UpdateTitle(){
         if(tray==null || closing)return;
+        if(desk){
+            var k=Chosen(false,false);var m=Chosen(true,false);
+            Text="外设助手 4.0.0 · 键盘与鼠标";
+            tray.Text="外设助手 · 键盘 "+(k==null?"—":k.Level)+"  鼠标 "+(m==null?"—":m.Level)+(focused?"":" · 上次读取");
+            tray.Icon=Icon;return;
+        }
+        tray.Icon=trayIcon??Icon;
         string s=focused?current.Summary:"已暂停  ·  "+(current.OK?"上次 "+current.Stamp.ToString("HH:mm")+" "+current.Battery:"等待刷新");
         tray.Text=TrimText(DeviceName+" · "+s,60);
-        Text="手柄监测 3.1.0 · "+tray.Text+(focused?" · "+InputInfo:"");
+        Text="外设助手 4.0.0 · "+tray.Text+(focused?" · "+InputInfo:"");
     }
     void InitEditor(ContextMenuStrip menu){
         Activated+=delegate{SetFocusState(true);};
@@ -65,6 +72,7 @@ public partial class MonitorForm {
         return !Dirty || MessageBox.Show(this,"有未写入的改动，确定放弃吗？","按键映射",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     }
     void OpenEditor(){
+        if(desk)ShowDesk(false);
         if(busy || editing)return;
         if(!CanMap){mapInfo=picker=true;pickerPage=0;nextSlot=nextCheck=0;details=false;Invalidate();return;}
         mapInfo=false;

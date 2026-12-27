@@ -1,12 +1,25 @@
-# GamepadMonitor · 手柄监测
+# 外设助手
 
-在 Windows 10 / 11 x64 上查看手柄输入、电量和连接记录。飞智黑武士 5 Pro 还可以直接录入背键、侧键映射，切换四个板载配置。应用在本地运行，无需账号或管理员权限。
+在 Windows 10 / 11 x64 上查看键盘、鼠标和手柄电量，编排键鼠宏，检查手柄按键和连接记录。飞智黑武士 5 Pro 还可以直接录入背键、侧键映射，切换四个板载配置。应用在本地运行，无需账号或管理员权限。
 
-[下载最新 EXE](https://github.com/crywolfx/GamepadMonitor/releases/latest/download/GamepadMonitor.exe) · [发布记录](https://github.com/crywolfx/GamepadMonitor/releases) · [使用说明与协议资料](Manual.txt)
+[下载最新 EXE](https://github.com/crywolfx/GamepadMonitor/releases/latest/download/PeripheralAssistant.exe) · [发布记录](https://github.com/crywolfx/GamepadMonitor/releases) · [使用说明与协议资料](Manual.txt)
 
-## 第一次使用
+## 键盘与鼠标
 
-1. 退出旧版，将 `GamepadMonitor.exe` 放进可写的独立文件夹并运行。首次启动会在旁边释放并校验 SDL3.dll，同时释放其授权说明。
+先退出旧版。将下载的 EXE 放到可写目录，启动后点击顶部「键盘与鼠标」或按 **Ctrl+K**。同类设备有多个时点击卡片切换。前台每分钟查询一次，**F5** 可立即刷新。失焦后暂停自动查询。
+
+![键盘与鼠标页面，示例电量和宏均为模拟数据](desk.png)
+
+- **鼠标** 支持罗技 046D:C539 接收器的 HID++ 查询。G Pro Wireless 实机可读电压。带 ≈ 的百分比由电压估算，可能与厂商软件不同。
+- **键盘** 支持 PMO Hub 兼容的 Wave75 等键盘及部分 VIA 电量回包。36B0:3002 为多个型号共用的接收器。测试设备能识别接收器，但未返回键盘电量，图中数字仅演示显示效果。不同固件的支持情况可能不同。
+- **蓝牙** 优先使用 Windows 与设备关联的电量属性。系统不提供数据时显示未知。
+- **宏** 点「新建宏」或按 **Ctrl+N**，填写名称，录入触发键，再录入动作并点「添加步骤」。支持 F 键、组合键、鼠标中键和侧键触发，动作可混合使用键盘、鼠标点击和滚轮。可设步后间隔、调序及重复次数。
+
+宏文件 `macros.tsv` 与程序放在一起。宏每次启动默认关闭，手动启用后会占用绑定的快捷键或鼠标键，对所有同类设备生效。请先核对步骤，再在空白文档中试用。松开触发键后执行，检测到窗口切换会中止。**Ctrl+Alt+Pause** 或托盘菜单可停用全部宏。程序退出后不再生效。未向硬件写入键鼠宏，部分游戏或高权限窗口可能不接受模拟输入。
+
+## 手柄监测与映射
+
+1. 退出旧版，将 `PeripheralAssistant.exe` 放进可写的独立文件夹并运行。首次启动会在旁边释放并校验 SDL3.dll，同时释放其授权说明。
 2. 用 USB 数据线、2.4 GHz 接收器或已在 Windows 配对的蓝牙连接手柄。在「手柄列表」中选中设备。
 3. 点右上角「按键映射」或按 **Ctrl+M**。按下原键，松开后按目标键，再松开即可继续下一条。也可以点手柄图或选「手动选择」。
 4. 点「配置命名」或按 **F2**，给四个配置各取一个名字。留空即可恢复默认名。配置页和托盘同步显示。名称仅存在程序旁的 `profile-names.txt`，更换电脑时可一起复制。
@@ -33,6 +46,11 @@
 .\Build.ps1 -Test
 ```
 
-脚本从 [SDL 官方发布页](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) 下载 x64 二进制包，校验 SHA-256 并把依赖嵌入 `outputs\GamepadMonitor.exe`。只编译时省略 `-Test`。SDL 授权见 [SDL3-LICENSE.txt](SDL3-LICENSE.txt)。
+脚本从 [SDL 官方发布页](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) 下载 x64 二进制包，校验 SHA-256 并把依赖嵌入 `outputs\PeripheralAssistant.exe`。只编译时省略 `-Test`。SDL 授权见 [SDL3-LICENSE.txt](SDL3-LICENSE.txt)。
 
 自动测试覆盖虚拟手柄输入、切换与断开、焦点暂停、模拟板载读写与回滚、配置命名以及托盘显示。图中使用模拟数据。实机已验证专用接口读取与原始按键上报的启停。板载写入、配置切换和故障恢复仅通过模拟设备测试。不同连接模式和其他品牌的实机兼容性仍需验证。
+
+
+## 发布
+
+向 main 推送包含版本文件 EmbeddedSDL.cs 改动的提交时，GitHub Actions 在 Windows 上编译并运行测试。版本尚未发布且验证通过时，自动创建对应的 Release，附 EXE、便携 ZIP 和 SHA-256。发布说明取自 RELEASE.md。也支持从 Actions 页面手动运行。

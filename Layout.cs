@@ -12,7 +12,7 @@ public partial class MonitorForm {
     void Render(Graphics gr,float scale){
         gr.Clear(Art.Ink(Back));gr.ScaleTransform(scale,scale);Art a=new Art(gr);
         a.Box(0.5f,0.5f,W-1,H-1,9,Back,Line);
-        a.Logo(26,13,26);a.Text("手柄监测  3.1.0",63,26,15,White,true);
+        a.Logo(26,13,26);a.Text("外设助手  4.0.0",63,26,15,White,true);
         if(hover>0 && hover<4)a.Box(hover==1?745:hover==2?804:851,7,42,36,8,hover==3?0xa8364c:Line);
         int pin=TopMost?Mint:hover==1?White:Sub;
         a.Stroke(pin,1.6f,761,18,771,18,769,20,769,25,773,29,759,29,763,25,763,20,761,18);
@@ -20,7 +20,8 @@ public partial class MonitorForm {
         a.Stroke(hover==2?White:Sub,1.5f,818,26,830,26);
         a.Stroke(hover==3?White:Sub,1.6f,866,20,878,32);a.Stroke(hover==3?White:Sub,1.6f,878,20,866,32);
         a.Stroke(0x212c3d,1,1,52,899,52);
-        if(editing)Editor(a);else if(picker)Picker(a);else if(details)Records(a);else Home(a);
+        Tabs(a);
+        if(desk)DesktopPage(a);else if(editing)Editor(a);else if(picker)Picker(a);else if(details)Records(a);else Home(a);
     }
     void Home(Art a){
         Head(a);

@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([switch]$Test,[switch]$HardwareTest)
 $ErrorActionPreference='Stop'
 $here=(Resolve-Path -LiteralPath $PSScriptRoot).Path
@@ -26,13 +26,13 @@ try {
         try{[IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('SDL3.dll'),$lib)}finally{$archive.Dispose()}
     }
     if((Get-FileHash -LiteralPath $lib -Algorithm SHA256).Hash -ne '6CFFCF8ABEA2D0368AC7685E1E9BDF02A4F8D02BC33F623801F5898DE70C9AA1'){throw 'SDL3.dll checksum mismatch'}
-    $source='Art.cs','Capture.cs','Device.cs','DevicesUI.cs','Diagram.cs','Editor.cs','EmbeddedSDL.cs','Layout.cs','Monitor.cs','Profiles.cs','SlotNames.cs','Universal.cs'
+    $source='Art.cs','DeskPage.cs','DeskPower.cs','MacroEditor.cs','Shortcuts.cs','Capture.cs','Device.cs','DevicesUI.cs','Diagram.cs','Editor.cs','EmbeddedSDL.cs','Layout.cs','Monitor.cs','Profiles.cs','SlotNames.cs','Universal.cs'
     $flags='/nologo','/platform:x64','/optimize+','/win32manifest:app.manifest','/win32icon:app.ico',"/resource:$lib,SDL3.dll",'/resource:SDL3-LICENSE.txt,SDL3-LICENSE.txt'
-    & $compiler @flags /target:winexe "/out:$out\GamepadMonitor.exe" @source
+    & $compiler @flags /target:winexe "/out:$out\PeripheralAssistant.exe" @source
     if($LASTEXITCODE -ne 0){throw 'Build failed.'}
     Copy-Item -LiteralPath Manual.txt,SDL3-LICENSE.txt -Destination $out
     $suites=@()
-    if($Test){$suites+='Checks','Verify','NamesTest'}
+    if($Test){$suites+='Checks','Verify','NamesTest','DeskTests'}
     if($HardwareTest){$suites+='Field'}
     foreach($suite in $suites){
         $bin=Join-Path $work "$suite.exe"
@@ -44,7 +44,7 @@ try {
             if($LASTEXITCODE -ne 0){throw "Test failed ($suite)"}
         }finally{Pop-Location}
     }
-    Get-Item -LiteralPath "$out\GamepadMonitor.exe" | Select-Object FullName,Length
+    Get-Item -LiteralPath "$out\PeripheralAssistant.exe" | Select-Object FullName,Length
 }finally{
     Pop-Location
     $env:TEMP=$oldTemp
