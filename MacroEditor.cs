@@ -102,7 +102,7 @@ internal sealed class MacroEditor:Form {
     }
     internal MacroEditor(Macro src,List<Macro> remaining){
         others=remaining;
-        Text=src==null?"外设助手  ·  新建宏":"外设助手  ·  编辑宏";
+        Text=src==null?"星枢 ORBIT  ·  新建宏":"星枢 ORBIT  ·  编辑宏";
         Icon=Art.IconFor(-1);FormBorderStyle=FormBorderStyle.FixedDialog;MinimizeBox=MaximizeBox=ShowInTaskbar=false;
         StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.None;
         Font=new Font("Microsoft YaHei UI",14,GraphicsUnit.Pixel);

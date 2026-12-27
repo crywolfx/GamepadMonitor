@@ -28,6 +28,7 @@ public partial class MonitorForm {
         FormClosed+=delegate{engine.Disable();};
     }
     protected override void WndProc(ref Message m){
+        if(m.Msg==0x219 && overview){inventoryDue=deskNext=deltaDue=padsDue=clock.ElapsedMilliseconds+650;}
         if(engine!=null && (m.Msg==0x312 || m.Msg==MacroEngine.MouseEvent)){
             engine.Trigger(m.WParam.ToInt32(),m.Msg==0x312?IntPtr.Zero:m.LParam);return;
         }
@@ -60,25 +61,25 @@ public partial class MonitorForm {
     }
     void ShowDesk(bool show){
         if(busy)return;
-        if(editing && show){LeaveEditor();if(editing)return;}
-        details=picker=mapInfo=false;desk=show;hover=0;
+        if(editing){LeaveEditor();if(editing)return;}
+        ExitOverview();details=picker=mapInfo=false;desk=show;hover=0;
         if(desk){hub.Quit();reopen=true;deskNext=0;RefreshDesk(false);}
         else{nextSlot=nextCheck=0;resuming=true;}
         UpdateTitle();Invalidate();
     }
     void RefreshDesk(bool force){
         long now=clock.ElapsedMilliseconds;
-        if(!focused || !desk || scanning || now-deskLast<3500 || (!force && now<deskNext))return;
+        if(!focused || (!desk && !overview) || scanning || now-deskLast<3500 || (!force && now<deskNext))return;
         scanning=true;deskLast=now;Invalidate();
         ThreadPool.QueueUserWorkItem(delegate{
             List<DeskDevice> found=null;
-            try{found=Device.DeskScan();}catch{}
+            try{found=Device.DeskScan();foreach(var d in found)d.Key=Inventory.FromPath(d.Path);}catch{}
             try{BeginInvoke((Action)delegate{
                 scanning=false;
                 if(closing)return;
                 gear=found??new List<DeskDevice>();deskStamp=found==null?"查询失败":DateTime.Now.ToString("HH:mm:ss")+" 更新";
                 deskNext=clock.ElapsedMilliseconds+60000;
-                if(desk){Invalidate();UpdateTitle();}
+                if(overview)Rebuild();else if(desk){Invalidate();UpdateTitle();}
             });}catch(InvalidOperationException){}
         });
     }
@@ -92,12 +93,16 @@ public partial class MonitorForm {
         return device;
     }
     void Tabs(Art a){
-        a.Box(306,8,288,36,11,0x141d2b);
-        for(int i=0;i<2;i++){
-            bool on=desk==(i==1);int x=309+i*141;
-            if(on || hover==300+i)a.Box(x,11,138,30,8,on?0x2b4065:Line);
-            a.Text(i==0?"手柄":"键盘与鼠标",x+69,26,14,on?0xc5d8ff:Sub,true,1);
+        a.Box(278,8,345,36,10,0x151e2b);
+        int selected=overview?0:desk?2:1;
+        for(int i=0;i<3;i++){
+            int x=281+i*113,h=i==0?400:i==1?300:301;
+            bool on=i==selected;
+            if(on || hover==h)a.Box(x,11,113,30,8,on?0x23403f:Line);
+            a.Text(i==0?"总览":i==1?"手柄":"键鼠与宏",x+56,26,14,on?Jade:Sub,true,1);
         }
+        float w=Ease(slide,210)*42;
+        a.Box(337+113*selected-w/2,41,w,2,1,Jade);
     }
     void DeskButton(Art a,int h,string s,int x,int y,int w,bool primary){
         a.Box(x,y,w,36,9,primary?(hover==h?0xb1c7ff:Blue):hover==h?0x314566:0x202e43,primary?0:0x34445c);

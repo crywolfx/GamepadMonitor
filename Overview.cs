@@ -1,0 +1,217 @@
+﻿using System;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Threading;
+using System.IO;
+using System.Runtime.InteropServices;
+namespace PadWatch {
+public partial class MonitorForm {
+    bool overview,inventoryBusy,deltaBusy,controllerBusy;
+    bool motion=SystemInformation.IsMenuAnimationEnabled;
+    long inventoryDue,deltaDue,deltaStarted=-7000,inventoryStarted=-7000,padsDue;
+    long slide=-999,drawerTime=-999,turn=-999;
+    int filter,page;
+    const int Rows=7;
+    string message="",stamp="正在检测",openId="";
+    TextBox query;
+    DeskDevice delta;
+    List<Node> nodes=new List<Node>();
+    List<Item> pads=new List<Item>(),visibleItems=new List<Item>();
+    Catalog catalog=new Catalog();
+    HashSet<string> pins=new HashSet<string>();
+    string pinsFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"orbit-pins.txt");
+    static readonly string[] filters={"常用设备","无线与电池","音频通道","需关注","全部设备"};
+    bool Working {get{return inventoryBusy||scanning||deltaBusy||controllerBusy;}}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")]
+    static extern IntPtr SetCue(IntPtr h,int msg,IntPtr w,string cue);
+    void InitOverview(ContextMenuStrip menu){
+        try{if(File.Exists(pinsFile) && new FileInfo(pinsFile).Length<8192)pins=new HashSet<string>(File.ReadAllLines(pinsFile).Where(s=>s.Length==24));}catch{}
+        menu.Items.Add("设备总览",null,delegate{RestoreWindow();HomeTab();});
+        menu.Items.Add("手柄监测",null,delegate{RestoreWindow();ShowDesk(false);});
+        query=new TextBox{Visible=false,BorderStyle=BorderStyle.None,MaxLength=60,AccessibleName="搜索设备",
+            ForeColor=Art.Ink(White),BackColor=Art.Ink(Panel),Font=new Font("Microsoft YaHei UI",14*zoom,GraphicsUnit.Pixel)};
+        query.SetBounds((int)(557*zoom),(int)(82*zoom),(int)(144*zoom),(int)(24*zoom));
+        query.TextChanged+=delegate{page=0;FilterItems();};
+        query.GotFocus+=delegate{Invalidate();};query.LostFocus+=delegate{Invalidate();};
+        Controls.Add(query);query.HandleCreated+=delegate{SetCue(query.Handle,0x1501,IntPtr.Zero,"搜索设备   Ctrl+F");};
+        Shown+=delegate{HomeTab();};
+    }
+    void HomeTab(){
+        if(busy)return;
+        if(editing){LeaveEditor();if(editing)return;}
+        if(!overview){hub.Quit();reopen=true;}else{query.Clear();filter=page=0;FilterItems();}
+        desk=picker=details=mapInfo=false;overview=true;hover=0;openId="";query.Visible=true;ActiveControl=null;
+        inventoryDue=deltaDue=padsDue=deskNext=0;
+        Animate();UpdateTitle();Invalidate();
+    }
+    void ExitOverview(){
+        overview=false;openId="";query.Visible=false;hover=0;reopen=true;
+        Animate();
+    }
+    void Animate(){
+        slide=clock.ElapsedMilliseconds;timer.Interval=16;
+    }
+    float Ease(long since,int duration){
+        if(!motion)return 1;
+        double left=1-Math.Min(1,Math.Max(0,(clock.ElapsedMilliseconds-since)/(double)duration));return (float)(1-left*left*left);
+    }
+    void FilterItems(){
+        visibleItems=catalog.Filter(filter,query==null?"":query.Text);
+        page=Math.Max(0,Math.Min(page,(visibleItems.Count-1)/Rows));
+        if(openId!="" && !visibleItems.Any(x=>x.Id==openId)){openId="";query.Visible=overview;}
+        Invalidate();
+    }
+    void Rebuild(){
+        catalog=Catalog.Combine(nodes,gear,delta,pads,pins);
+        FilterItems();if(overview)UpdateTitle();
+    }
+    void FlipPin(Item item){
+        var next=new HashSet<string>(pins);
+        string id=Item.Fingerprint(item.Id);
+        if(!next.Remove(id))next.Add(id);
+        string tmp=pinsFile+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{
+            File.WriteAllLines(tmp,next.ToArray());
+            if(File.Exists(pinsFile))File.Replace(tmp,pinsFile,null);else File.Move(tmp,pinsFile);
+            pins=next;message="";
+        }catch{message="置顶保存失败，请检查程序目录权限。";}
+        finally{try{if(File.Exists(tmp))File.Delete(tmp);}catch{}}
+        ClosePanel();page=0;Rebuild();
+    }
+    void ReturnUI(Action a){
+        try{BeginInvoke((Action)delegate{if(!closing)a();});}catch(InvalidOperationException){}
+    }
+    void ScanInventory(long now){
+        inventoryBusy=true;inventoryStarted=now;inventoryDue=now+15000;
+        ThreadPool.QueueUserWorkItem(delegate{
+            List<Node> list=null;
+            try{if(focused)list=Inventory.Scan();}catch{}
+            ReturnUI(delegate{
+                inventoryBusy=false;
+                if(!overview || !focused)return;
+                if(list==null){stamp="无法刷新";Invalidate();return;}
+                if(nodes.Count==0)turn=clock.ElapsedMilliseconds;
+                nodes=list;stamp=DateTime.Now.ToString("HH:mm:ss");Rebuild();
+            });
+        });
+    }
+    void ScanDelta(long now){
+        deltaBusy=true;deltaStarted=now;deltaDue=now+60000;
+        ThreadPool.QueueUserWorkItem(delegate{
+            DeskDevice d=null;
+            try{if(focused){d=Device.HeadsetPower();if(d!=null)d.Key=Inventory.FromPath(d.Path);}}catch{}
+            ReturnUI(delegate{deltaBusy=false;delta=d;if(overview)Rebuild();});
+        });
+    }
+    void RefreshControllers(long now){
+        padsDue=now+12000;
+        var next=new List<Item>();
+        try{
+            hub.Pump();
+            foreach(var pad in hub.Scan()){
+                var x=new Item{Id="PAD:"+pad.Identity,Kind="手柄",Name=pad.Name,Rank=0,Path=pad.Identity,Route=1,
+                    Key=Inventory.FromPath(pad.Path),Class=pad.Vendor==0?"":String.Format("VID_{0:X4}&PID_{1:X4}",pad.Vendor,pad.Product)};
+                if(!pad.VendorPort){
+                    hub.Open(pad);Pad stateNow;x.Active=hub.Read(pad,out stateNow);
+                    ApplyPad(x,hub.Sample(pad,x.Active));hub.Close();
+                }else{
+                    x.Link="飞智接口";x.Note="正在读取";
+                    var last=pads.FirstOrDefault(z=>z.Id==x.Id);
+                    if(last!=null){x.Value=last.Value;x.Level=last.Level;x.Link=last.Link;x.Source=last.Source;x.Active=last.Active;x.Receiver=last.Receiver;x.Note=last.Note;}
+                    controllerBusy=true;
+                    ThreadPool.QueueUserWorkItem(delegate{
+                        Reading r=null;
+                        try{lock(Device.Gate)if(focused && overview && !busy)r=Device.Check();}catch{}
+                        ReturnUI(delegate{
+                            controllerBusy=false;
+                            if(r==null || !overview)return;
+                            ApplyPad(x,r);Rebuild();
+                        });
+                    });
+                }
+                next.Add(x);
+            }
+        }catch{message="手柄扫描失败，可在手柄页重新检测。";}
+        pads=next;Rebuild();
+    }
+    static void ApplyPad(Item x,Reading r){
+        x.Link=r.Link==""?"手柄接口":r.Link.Replace(" 接收器","");
+        x.Wireless=x.Link.Contains("无线") || x.Link.Contains("蓝牙") || x.Link.Contains("2.4");
+        x.Receiver=!r.OK && r.Present;x.Active=r.OK;
+        x.Value=r.OK?r.Numeric:-1;x.Level=r.OK && r.HasPower?(r.Bars>=0?"≈ ":"")+r.Battery:"";
+        x.Source=r.Generic?r.Source:"飞智专用接口 · 每档约 20%";
+        x.Note=r.OK?(r.Power<0?"输入在线":r.Charge):r.Reason;
+    }
+    void OverviewTick(long now){
+        if(now>=inventoryDue && !inventoryBusy && now-inventoryStarted>=1200)ScanInventory(now);
+        if(now>=deltaDue && !deltaBusy && now-deltaStarted>=3500)ScanDelta(now);
+        RefreshDesk(false);
+        if(now>=padsDue && !controllerBusy && !checking && !streamRunning)RefreshControllers(now);
+        bool moving=motion && (now-slide<260 || now-turn<450 || now-drawerTime<250);
+        timer.Interval=moving?16:Working && motion?60:250;
+        if(moving || Working || now-slide<500 || now-turn<700 || now-drawerTime<500)Invalidate();
+    }
+    void ForceOverview(){
+        if(Working){inventoryDue=0;return;}
+        message="";inventoryDue=deltaDue=padsDue=deskNext=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();
+    }
+    void ClosePanel(){openId="";query.Visible=overview;ActiveControl=null;hover=0;Invalidate();}
+    void PageBy(int offset){if(openId!="" || offset<0 && page==0 || offset>0 && (page+1)*Rows>=visibleItems.Count)return;page+=offset;turn=clock.ElapsedMilliseconds;timer.Interval=16;FilterItems();}
+    void ChangeFilter(int index){filter=index;page=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;ClosePanel();FilterItems();}
+    void OpenPanel(Item x){openId=x.Id;query.Visible=false;drawerTime=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();}
+    void Jump(Item x){
+        if(x.Route==1){ShowDesk(false);ScanPads();var match=devices.FirstOrDefault(c=>c.Identity==x.Path);if(match!=null)SelectPad(match);}
+        else if(x.Route>=2){
+            if(x.Path!=""){if(x.Route==2)keyboardId=x.Path;else mouseId=x.Path;}
+            ShowDesk(true);
+        }else if(x.Audio && filter!=2){ChangeFilter(2);query.Clear();}
+        else{ChangeFilter(4);query.Text=TrimText(x.Name,56).TrimEnd('…');}
+    }
+    int OverviewHit(int x,int y){
+        if(openId!=""){
+            if(x<442 || y<55 || (x>=824 && y<120))return 460;
+            if(y>=539 && y<600 && x>=473 && x<866)return x<625?461:462;
+            return 0;
+        }
+        if(y>=71 && y<=112 && x>=748 && x<=872)return 401;
+        if(y>=71 && y<=112 && x>=520 && x<=731)return x>700 && query.Text!=""?402:403;
+        if(y>=121 && y<=160)for(int i=0;i<5;i++)if(x>=FilterX[i] && x<FilterX[i+1])return 410+i;
+        if(x>=27 && x<=873 && y>=193 && y<585){
+            int row=(y-193)/56;
+            if(row+page*Rows<visibleItems.Count)return 430+row;
+        }
+        if(y>=595 && y<637 && x>=710 && x<=875)return x<795?450:451;
+        return 0;
+    }
+    void OverviewClick(int h){
+        if(h==401)ForceOverview();
+        if(h==402)query.Clear();if(h==403)query.Focus();
+        if(h>=410 && h<415)ChangeFilter(h-410);
+        if(h>=430 && h<437)OpenPanel(visibleItems[page*Rows+h-430]);
+        if(h==450 || h==451)PageBy(h==450?-1:1);
+        if(h==460)ClosePanel();
+        if(h==461 || h==462){
+            var item=visibleItems.FirstOrDefault(a=>a.Id==openId);
+            if(item==null)return;
+            if(h==461)FlipPin(item);else Jump(item);
+        }
+    }
+    protected override void OnMouseWheel(MouseEventArgs e){
+        base.OnMouseWheel(e);if(overview && e.Delta!=0)PageBy(e.Delta<0?1:-1);
+    }
+    void OverviewKey(KeyEventArgs e){
+        if(e.Control && e.KeyCode==Keys.F){ClosePanel();query.Focus();query.SelectAll();}
+        else if(e.KeyCode==Keys.F5)ForceOverview();
+        else if(e.KeyCode==Keys.PageDown)PageBy(1);
+        else if(e.KeyCode==Keys.PageUp)PageBy(-1);
+        else if(e.KeyCode==Keys.Escape){if(openId!="")ClosePanel();else if(query.Text!="")query.Clear();else if(query.Focused)ActiveControl=null;else Hide();}
+        else if(e.Control && e.KeyCode==Keys.M)OpenEditor();
+        else if(e.Control && e.KeyCode==Keys.T)TopMost=!TopMost;
+        else if(e.KeyCode==Keys.Enter && visibleItems.Count>0 && openId=="")OpenPanel(visibleItems[page*Rows]);
+        else return;
+        e.SuppressKeyPress=true;
+    }
+}
+}

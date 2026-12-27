@@ -3,10 +3,10 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 
-[assembly:AssemblyTitle("外设助手")]
-[assembly:AssemblyProduct("外设助手")]
-[assembly:AssemblyVersion("4.0.0.0")]
-[assembly:AssemblyFileVersion("4.0.0.0")]
+[assembly:AssemblyTitle("星枢 ORBIT")]
+[assembly:AssemblyProduct("星枢 ORBIT")]
+[assembly:AssemblyVersion("5.0.0.0")]
+[assembly:AssemblyFileVersion("5.0.0.0")]
 
 namespace PadWatch {
 internal static class EmbeddedSDL {

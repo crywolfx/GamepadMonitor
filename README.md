@@ -1,12 +1,28 @@
-# 外设助手
+# 星枢 ORBIT
 
-在 Windows 10 / 11 x64 上查看键盘、鼠标和手柄电量，编排键鼠宏，检查手柄按键和连接记录。飞智黑武士 5 Pro 还可以直接录入背键、侧键映射，切换四个板载配置。应用在本地运行，无需账号或管理员权限。
+在 Windows 10 / 11 x64 上查看设备连接、音频状态与外设电量，编排键鼠宏，检查手柄按键和连接记录。飞智黑武士 5 Pro 还可以直接录入背键、侧键映射，切换四个板载配置。应用在本地运行，无需账号或管理员权限。
 
-[下载最新 EXE](https://github.com/crywolfx/GamepadMonitor/releases/latest/download/PeripheralAssistant.exe) · [发布记录](https://github.com/crywolfx/GamepadMonitor/releases) · [使用说明与协议资料](Manual.txt)
+[下载最新 EXE](https://github.com/crywolfx/GamepadMonitor/releases/latest/download/Orbit.exe) · [发布记录](https://github.com/crywolfx/GamepadMonitor/releases) · [使用说明与协议资料](Manual.txt)
+
+## 设备总览
+
+运行 **Orbit.exe**，默认进入总览。点击设备查看详情，可置顶常用设备或进入对应的功能页。**Ctrl+F** 搜索当前分类，**F5** 刷新，滚轮或 **Page Up / Page Down** 翻页。按 **Esc** 返回。
+
+![星枢设备总览，模拟设备和数据](overview.png)
+
+| 分类 | 功能 |
+| --- | --- |
+| 常用设备 | 汇总键鼠、手柄、耳机、显示器、存储和主要外设。置顶项优先显示。 |
+| 无线与电池 | 查看已识别的无线设备和电池读数。区分接收器接入、设备待唤醒、已上报电量和估算值。 |
+| 音频通道 | 查看 Windows 活动的输入和输出端点，包括虚拟声卡、默认角色、音量与静音。通道音量是系统设置，不能据此判断耳机电量。 |
+| 需关注 | 集中显示 20% 及以下电量和 Windows 报告的设备错误。 |
+| 全部设备 | 列出 Windows 即插即用管理器枚举的当前设备节点，含系统、虚拟和复合接口。一个实物可能对应多个节点。 |
+
+ROG Delta II 2.4 GHz 接收器支持电量查询。实机验证了耳机待唤醒回包。在线百分比和充电状态使用模拟数据验证。图中设备、名称和数值均为示例。程序只读音频端点设置，不采集声音。置顶信息仅在本地保存为设备标识摘要。
 
 ## 键盘与鼠标
 
-先退出旧版。将下载的 EXE 放到可写目录，启动后点击顶部「键盘与鼠标」或按 **Ctrl+K**。同类设备有多个时点击卡片切换。前台每分钟查询一次，**F5** 可立即刷新。失焦后暂停自动查询。
+先退出旧版。将下载的 EXE 放到可写目录，启动后点击顶部「键鼠与宏」或按 **Ctrl+K**。同类设备有多个时点击卡片切换。前台每分钟查询一次，**F5** 可立即刷新。失焦后暂停自动查询。
 
 ![键盘与鼠标页面，示例电量和宏均为模拟数据](desk.png)
 
@@ -19,8 +35,8 @@
 
 ## 手柄监测与映射
 
-1. 退出旧版，将 `PeripheralAssistant.exe` 放进可写的独立文件夹并运行。首次启动会在旁边释放并校验 SDL3.dll，同时释放其授权说明。
-2. 用 USB 数据线、2.4 GHz 接收器或已在 Windows 配对的蓝牙连接手柄。在「手柄列表」中选中设备。
+1. 退出旧版，将 `Orbit.exe` 放进可写的独立文件夹并运行。首次启动会在旁边释放并校验 SDL3.dll，同时释放其授权说明。
+2. 切到「手柄」页，用 USB 数据线、2.4 GHz 接收器或已在 Windows 配对的蓝牙连接手柄。在「手柄列表」中选中设备。
 3. 点右上角「按键映射」或按 **Ctrl+M**。按下原键，松开后按目标键，再松开即可继续下一条。也可以点手柄图或选「手动选择」。
 4. 点「配置命名」或按 **F2**，给四个配置各取一个名字。留空即可恢复默认名。配置页和托盘同步显示。名称仅存在程序旁的 `profile-names.txt`，更换电脑时可一起复制。
 
@@ -46,7 +62,7 @@
 .\Build.ps1 -Test
 ```
 
-脚本从 [SDL 官方发布页](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) 下载 x64 二进制包，校验 SHA-256 并把依赖嵌入 `outputs\PeripheralAssistant.exe`。只编译时省略 `-Test`。SDL 授权见 [SDL3-LICENSE.txt](SDL3-LICENSE.txt)。
+脚本从 [SDL 官方发布页](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) 下载 x64 二进制包，校验 SHA-256 并把依赖嵌入 `outputs\Orbit.exe`。只编译时省略 `-Test`。SDL 授权见 [SDL3-LICENSE.txt](SDL3-LICENSE.txt)。
 
 自动测试覆盖虚拟手柄输入、切换与断开、焦点暂停、模拟板载读写与回滚、配置命名以及托盘显示。图中使用模拟数据。实机已验证专用接口读取与原始按键上报的启停。板载写入、配置切换和故障恢复仅通过模拟设备测试。不同连接模式和其他品牌的实机兼容性仍需验证。
 

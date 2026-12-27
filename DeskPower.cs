@@ -155,6 +155,8 @@ public static partial class Device {
                 if(d.Link=="")d.Link="HID";
                 d.Source=percent>=0?"Windows 蓝牙":"系统未提供电池信息";
                 d.Key=d.Name+d.Link+d.Mouse+percent;
+                string root=Inventory.FromPath(path);
+                if(root!="")d.Key=root;
                 if(!devices.Any(x=>x.Key==d.Key))devices.Add(d);
             }
         }

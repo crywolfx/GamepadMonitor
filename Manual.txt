@@ -1,11 +1,19 @@
-﻿外设助手 4.0.0    |    Windows 10 / 11 x64
+﻿星枢 ORBIT 5.0.0    |    Windows 10 / 11 x64
 
 启动
-双击 PeripheralAssistant.exe。单文件版首次运行会在同目录释放 SDL3.dll 和授权说明，请保持文件夹可写。无需安装、管理员权限、网络或飞智空间站。建议退出旧版后再运行。托盘图标会保留上次读数，失焦后暂停自动检测，回到前台自动刷新。
+双击 Orbit.exe。单文件版首次运行会在同目录释放 SDL3.dll 和授权说明，请保持文件夹可写。无需安装、管理员权限、网络或飞智空间站。建议退出旧版后再运行。托盘图标会保留上次读数，失焦后暂停自动检测，回到前台自动刷新。
 旧版本的自定义方案可将「映射方案」文件夹复制到新版程序目录。请在本地可写的普通文件夹运行，保存方案和写入前备份会用到这个位置。
 
+设备总览
+• Ctrl+1 返回总览，Ctrl+2 打开手柄页，Ctrl+K 打开键鼠与宏。Ctrl+F 在当前类别中搜索，F5 手动刷新，滚轮或 Page Up / Page Down 翻页，Esc 退出详情或清空搜索。
+• 点击行查看设备详情，按「置顶设备」固定常用项。置顶标识保存在程序旁的 orbit-pins.txt，换接口或重新配对后可能需重新置顶。
+• 「常用设备」优先展示常用外设，并合并同一 USB 设备的音频功能。「全部设备」包含系统、驱动和虚拟接口，其数量不等于实物数量。需要查看完整清单请先清空搜索。
+• 「需关注」汇总 Windows 问题代码和 20% 及以下电量。接收器已接入仅代表接口可见，设备休眠、关机或不支持上报时不会虚构电量。
+• 「音频通道」展示系统活动输入输出、默认角色、音量和静音，不访问录音流。ROG Delta II 2.4 GHz 已实测待唤醒状态，在线百分比及充电回包使用模拟数据验证。耳机的音量设置可在耳机关机时保留。
+• 总览前台约每 15 秒查询系统设备及音频，约每 12 秒检查手柄，键鼠和耳机电量每分钟查询。失焦暂停后续轮询，已发起的查询可能仍会完成。动画遵循系统菜单动画设置。
+
 键盘与鼠标
-• 点击顶部「键盘与鼠标」或按 Ctrl+K。点击卡片切换同类设备。每 60 秒自动查询，失焦后暂停，回到前台重新查询。F5 可手动刷新。
+• 点击顶部「键鼠与宏」或按 Ctrl+K。点击卡片切换同类设备。每 60 秒自动查询，失焦后暂停，回到前台重新查询。F5 可手动刷新。
 • 罗技 G Pro Wireless 通过 LIGHTSPEED 接收器读取电压。≈ 表示估算。键盘支持兼容 PMO Hub 协议的 Wave75 和部分 VIA 固件。多个型号共用 36B0:3002 接收器，只有识别到配对型号才显示具体名称。测试接收器没有返回电量，解析使用模拟回包验证。Windows 提供电量的蓝牙键鼠也可显示百分比。
 • 设备休眠或固件未开放查询时，尝试按键或移动鼠标后刷新。仍无应答时显示「电量未上报」，不会把 USB 接收器供电当成正在充电。
 
@@ -30,7 +38,7 @@
 • 失去焦点后关闭通用手柄采集，停止自动状态查询。回到前台重新枚举。后台不会记录短暂掉线或刷新低电量提醒。主动执行的托盘切换、进行中的操作与恢复上报状态仍会完成。
 
 飞智专用按键映射
-仅对确认连接标准版黑武士 5 Pro（37D7:2401，型号 130），固件 7.1.5.4，且只有一个可用配置接口的设备开放。蓝牙以及其他型号支持信号监测，不提供板载配置写入。主界面右上角的「按键映射」始终显示，也可以按 Ctrl+M。未满足条件时会说明原因并提供重新检测入口。
+仅对确认连接标准版黑武士 5 Pro（37D7:2401，型号 130），固件 7.1.5.4，且只有一个可用配置接口的设备开放。蓝牙以及其他型号支持信号监测，不提供板载配置写入。手柄页右上角的「按键映射」始终显示，也可以按 Ctrl+M。未满足条件时会说明原因并提供重新检测入口。
 
 
 按键录入
@@ -57,7 +65,7 @@ Ctrl+M 打开映射，F5 刷新或重读，Ctrl+T 置顶，Ctrl+L 连接记录�
 若接口占用或没有应答，请唤醒手柄，退出其他配置工具，确认 PC 模式后重试。如果程序异常退出导致按键上报未关闭，请重新连接手柄。
 
 编译
-源码解压到普通目录，在 Windows PowerShell 中执行 .\Build.ps1。使用系统 .NET Framework 4.8 的 64 位 C# 编译器生成 PeripheralAssistant.exe，构建脚本会校验并嵌入 SDL3.dll。
+源码解压到普通目录，在 Windows PowerShell 中执行 .\Build.ps1。使用系统 .NET Framework 4.8 的 64 位 C# 编译器生成 Orbit.exe，构建脚本会校验并嵌入 SDL3.dll。
 
 协议与布局资料
 https://github.com/FilipVajgand/openvader/blob/main/docs/PROTOCOL.md
@@ -81,3 +89,8 @@ https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c
 https://github.com/ahizechi/Battery/blob/main/src/drivers/via_dongle.cpp
 https://github.com/wushuai0802/myfinder-device-battery/blob/main/engine/providers/pmo_keyboard.py
 https://www.pmolab.cn/col.jsp?id=113
+
+音频与接收器接口资料
+https://learn.microsoft.com/windows/win32/coreaudio/device-endpoint-controls
+https://github.com/ahizechi/Battery/blob/main/src/drivers/rog.cpp
+https://github.com/wushuai0802/myfinder-device-battery/blob/main/engine/providers/asus_headset.py
