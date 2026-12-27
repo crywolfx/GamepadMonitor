@@ -39,6 +39,7 @@ public partial class MonitorForm {
         Shown+=delegate{HomeTab();};
     }
     void HomeTab(){
+        leavingPanel=false;
         if(busy)return;
         if(editing){LeaveEditor();if(editing)return;}
         if(!overview){hub.Quit();reopen=true;}else{query.Clear();filter=page=0;FilterItems();}
@@ -47,17 +48,18 @@ public partial class MonitorForm {
         Animate();UpdateTitle();Invalidate();
     }
     void ExitOverview(){
-        overview=false;openId="";query.Visible=false;hover=0;reopen=true;
+        overview=false;leavingPanel=false;ReleaseFrames();openId="";query.Visible=false;hover=0;reopen=true;
         Animate();
     }
     void Animate(){
         slide=clock.ElapsedMilliseconds;timer.Interval=16;
     }
     float Ease(long since,int duration){
-        if(!motion)return 1;
+        if(frozen || !motion)return 1;
         double left=1-Math.Min(1,Math.Max(0,(clock.ElapsedMilliseconds-since)/(double)duration));return (float)(1-left*left*left);
     }
     void FilterItems(){
+        listVersion++;
         visibleItems=catalog.Filter(filter,query==null?"":query.Text);
         page=Math.Max(0,Math.Min(page,(visibleItems.Count-1)/Rows));
         if(openId!="" && !visibleItems.Any(x=>x.Id==openId)){openId="";query.Visible=overview;}
@@ -83,14 +85,16 @@ public partial class MonitorForm {
     void ReturnUI(Action a){
         try{BeginInvoke((Action)delegate{if(!closing)a();});}catch(InvalidOperationException){}
     }
+    int inventoryRevision;
     void ScanInventory(long now){
+        int revision=inventoryRevision;
         inventoryBusy=true;inventoryStarted=now;inventoryDue=now+15000;
         ThreadPool.QueueUserWorkItem(delegate{
             List<Node> list=null;
             try{if(focused)list=Inventory.Scan();}catch{}
             ReturnUI(delegate{
                 inventoryBusy=false;
-                if(!overview || !focused)return;
+                if(!overview || !focused || revision!=inventoryRevision){Invalidate();return;}
                 if(list==null){stamp="无法刷新";Invalidate();return;}
                 if(nodes.Count==0)turn=clock.ElapsedMilliseconds;
                 nodes=list;stamp=DateTime.Now.ToString("HH:mm:ss");Rebuild();
@@ -145,22 +149,24 @@ public partial class MonitorForm {
         x.Note=r.OK?(r.Power<0?"输入在线":r.Charge):r.Reason;
     }
     void OverviewTick(long now){
-        if(now>=inventoryDue && !inventoryBusy && now-inventoryStarted>=1200)ScanInventory(now);
+        if(!controlBusy && now>=inventoryDue && !inventoryBusy && now-inventoryStarted>=1200)ScanInventory(now);
         if(now>=deltaDue && !deltaBusy && now-deltaStarted>=3500)ScanDelta(now);
         RefreshDesk(false);
-        if(now>=padsDue && !controllerBusy && !checking && !streamRunning)RefreshControllers(now);
-        bool moving=motion && (now-slide<260 || now-turn<450 || now-drawerTime<250);
-        timer.Interval=moving?16:Working && motion?60:250;
-        if(moving || Working || now-slide<500 || now-turn<700 || now-drawerTime<500)Invalidate();
+        if(now>=padsDue && (!motion || !leavingPanel && now-Math.Max(slide,Math.Max(drawerTime,turn))>=275) && !controllerBusy && !checking && !streamRunning)RefreshControllers(now);
+        timer.Interval=200;
+        if(Working && !frameQueued)Invalidate();
     }
     void ForceOverview(){
+        if(SelectedRow!=null && !controlBusy && !managing)StartPanel(SelectedRow);
         if(Working){inventoryDue=0;return;}
         message="";inventoryDue=deltaDue=padsDue=deskNext=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();
     }
-    void ClosePanel(){openId="";query.Visible=overview;ActiveControl=null;hover=0;Invalidate();}
+    void ClosePanel(){
+        if(openId!="" && motion && drawerCache!=null){leavingPanel=true;closeTime=clock.ElapsedMilliseconds;startFraction=Ease(drawerTime,195);}
+        openId="";query.Visible=overview;ActiveControl=null;hover=0;Invalidate();}
     void PageBy(int offset){if(openId!="" || offset<0 && page==0 || offset>0 && (page+1)*Rows>=visibleItems.Count)return;page+=offset;turn=clock.ElapsedMilliseconds;timer.Interval=16;FilterItems();}
-    void ChangeFilter(int index){filter=index;page=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;ClosePanel();FilterItems();}
-    void OpenPanel(Item x){openId=x.Id;query.Visible=false;drawerTime=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();}
+    void ChangeFilter(int index){filter=index;page=0;turn=clock.ElapsedMilliseconds;timer.Interval=16;ClosePanel();leavingPanel=false;FilterItems();}
+    void OpenPanel(Item x){leavingPanel=false;openId=x.Id;StartPanel(x);query.Visible=false;drawerTime=clock.ElapsedMilliseconds;timer.Interval=16;Invalidate();}
     void Jump(Item x){
         if(x.Route==1){ShowDesk(false);ScanPads();var match=devices.FirstOrDefault(c=>c.Identity==x.Path);if(match!=null)SelectPad(match);}
         else if(x.Route>=2){
@@ -172,8 +178,8 @@ public partial class MonitorForm {
     int OverviewHit(int x,int y){
         if(openId!=""){
             if(x<442 || y<55 || (x>=824 && y<120))return 460;
-            if(y>=539 && y<600 && x>=473 && x<866)return x<625?461:462;
-            return 0;
+            if(Ease(drawerTime,195)<0.96f)return 0;
+            return PanelHit(x,y);
         }
         if(y>=71 && y<=112 && x>=748 && x<=872)return 401;
         if(y>=71 && y<=112 && x>=520 && x<=731)return x>700 && query.Text!=""?402:403;
@@ -186,6 +192,7 @@ public partial class MonitorForm {
         return 0;
     }
     void OverviewClick(int h){
+        if(h>=470){PanelClick(h);return;}
         if(h==401)ForceOverview();
         if(h==402)query.Clear();if(h==403)query.Focus();
         if(h>=410 && h<415)ChangeFilter(h-410);

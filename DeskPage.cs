@@ -142,8 +142,13 @@ public partial class MonitorForm {
     static string FitDesk(Art a,string text,int max,int size){
         using(var font=new Font("Microsoft YaHei UI",size,FontStyle.Bold,GraphicsUnit.Pixel)){
             if(a.g.MeasureString(text,font).Width<=max)return text;
-            while(text.Length>0 && a.g.MeasureString(text+"…",font).Width>max)text=text.Substring(0,text.Length-1);
-            return text+"…";
+            int lo=0,hi=text.Length;
+            while(lo<hi){
+                int mid=(lo+hi+1)/2;
+                if(a.g.MeasureString(text.Substring(0,mid)+"…",font).Width<=max)lo=mid;else hi=mid-1;
+            }
+            if(lo>0 && char.IsHighSurrogate(text[lo-1]))lo--;
+            return text.Substring(0,lo)+"…";
         }
     }
     void DesktopPage(Art a){

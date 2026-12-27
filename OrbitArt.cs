@@ -51,10 +51,7 @@ public partial class MonitorForm {
         if(query.Text=="" && !query.Focused)a.Text("搜索设备   Ctrl+F",558,91,13,Muted);
         if(query.Text!="")a.Text("×",716,91,18,Sub,true,1);
         a.Box(745,72,127,38,10,hover==401?0x25433f:0x183230,0x28534c);
-        var st=a.g.Save();a.g.TranslateTransform(768,91);
-        if(Working && motion)a.g.RotateTransform((clock.ElapsedMilliseconds%1100)*360f/1100);
-        using(var pen=new Pen(Art.Ink(Jade),1.65f))a.g.DrawArc(pen,-7,-7,14,14,-27,303);
-        a.Stroke(Jade,1.6f,2,-3,7,-3,7,-8);a.g.Restore(st);
+        if(!frozen)RefreshSymbol(a);
         a.Text(Working?"刷新中":"刷新设备",788,91,14,Jade,true);
         int[] counts={total,catalog.Main.Count(x=>x.Wireless||x.Value>=0),catalog.Sound.Count,catalog.Issues.Count,catalog.All.Count};
         for(int i=0;i<5;i++){
@@ -96,43 +93,24 @@ public partial class MonitorForm {
                 a.Box(693,y-3,116*x.Value*progress/100f,6,3,c);
             }else if(x.Level!="" && filter!=2)a.Text(x.Level,610,y,14,White,true);
             else{
-                string note=x.Error>0?x.Error==10?"无法启动":x.Error==28?"驱动未安装":"查看详情":x.Receiver?"电量未上报":
-                    x.Note!=""?x.Note:x.Wireless?"电量未上报":x.Kind=="显示器"?"显示输出":x.Kind=="存储"?"系统已识别":"查看详情";
+                string note=x.Error>0?x.Error==10?"无法启动 · 处理":x.Error==28?"缺少驱动 · 处理":"查看处理方式":x.Receiver?"电量未上报":
+                    x.Note!=""?x.Note:x.Wireless?"电量未上报":x.Kind=="显示器"?"显示输出":x.Kind=="存储"?"系统已识别":"设备控制";
                 a.Text(FitDesk(a,note,214,13),610,y,13,x.Alert?Orange:Sub);
             }
             a.Stroke(hover==430+i?Jade:Muted,1.55f,842,y-4,846,y,842,y+4);a.g.Restore(state);
         }
-        a.Text(message!=""?message:!focused?"后台已暂停 · 返回窗口后自动刷新":stamp+"   ·   "+(filter==4?"Windows 设备节点，包含虚拟接口和驱动":filter==3?"低电量与 Windows 设备问题":"点选设备查看详情，滚轮翻页"),29,615,13,Muted);
+        a.Text(message!=""?message:!focused?"后台已暂停 · 返回窗口后自动刷新":stamp+"   ·   "+(filter==4?"Windows 设备节点，包含虚拟接口和驱动":filter==3?"低电量与 Windows 设备问题":"点选设备进行控制或修复，滚轮翻页"),29,615,13,Muted);
         int pages=Math.Max(1,(visibleItems.Count+Rows-1)/Rows);
         a.Num((page+1)+"   /   "+pages,791,614,14,White,true,1);
         a.Stroke(page==0?Line:Sub,1.8f,740,609,735,614,740,619);a.Stroke(page+1==pages?Line:Sub,1.8f,841,609,846,614,841,619);
-        if(openId!=""){
+        if(!frozen && openId!=""){
             var x=visibleItems.FirstOrDefault(m=>m.Id==openId);
             if(x!=null)InfoPanel(a,x);
         }
     }
     void InfoPanel(Art a,Item x){
-        using(var brush=new SolidBrush(Color.FromArgb(140,4,9,17)))a.g.FillRectangle(brush,1,53,898,594);
-        var save=a.g.Save();a.g.TranslateTransform((1-Ease(drawerTime,205))*60,0);
-        a.Box(442,53,457,594,0,Panel);a.Stroke(Line,1,442,53,442,647);
-        a.Text("设备详情",474,91,16,Sub,true);a.Text("×",850,91,23,White,false,1);
-        Symbol(a,x.Kind,474,138,Jade);
-        a.Text(FitDesk(a,x.Name,345,19),517,151,19,White,true);
-        a.Text(x.Kind+"   ·   "+x.Link,474,191,14,Sub);
-        a.Text(x.Status,474,238,20,x.Alert?Orange:x.Receiver?Sub:Jade,true);
-        a.Text(x.Level!=""?x.Level:x.Wireless?"电量未上报":"",865,238,21,White,true,2);
-        a.Stroke(Line,1,474,267,866,267);
-        a.Text(FitDesk(a,x.Why,386,14),474,295,14,White);
-        if(x.Source!="")a.Text(FitDesk(a,x.Source,385,14),474,329,14,Sub);
-        int line=369;
-        foreach(var channel in x.Channels.Take(3)){a.Text(channel,474,line,14,Sub);line+=30;}
-        if(x.Class!="")a.Text("接口类别    "+FitDesk(a,x.Class,276,13),474,464,13,Muted);
-        if(x.Error>0)a.Text("可在 Windows 设备管理器中查看此设备。",474,495,13,Muted);
-        else if(x.Receiver && x.Audio)a.Text("音量是 Windows 通道设置，耳机可能处于休眠。",474,495,13,Muted);
-        else if(x.Value>=0)a.Text("电量由当前设备接口提供，≈ 表示估算值。",474,495,13,Muted);
-        DeskButton(a,461,x.Pin?"取消置顶":"置顶设备",474,548,133,false);
-        DeskButton(a,462,x.Route==1?"进入手柄监测":x.Route>=2?"查看键鼠与宏":x.Audio && filter!=2?"查看音频通道":"在全部设备中查找",628,548,235,true);
-        a.Text("Esc  返回总览",474,614,13,Muted);a.g.Restore(save);
+        using(var b=new SolidBrush(Color.FromArgb(140,4,9,17)))a.g.FillRectangle(b,0,53,900,595);
+        DrawControls(a,x);
     }
 }
 }

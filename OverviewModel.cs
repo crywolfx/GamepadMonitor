@@ -11,6 +11,7 @@ internal class Item {
     internal int Error,Value=-1,Rank=10,Route;
     internal string Path="";
     internal bool Receiver,Audio,Default,Active,Pin,Wireless;
+    internal List<Node> Endpoints=new List<Node>();
     internal List<string> Channels=new List<string>();
     internal bool Low {get{return Value>=0 && Value<=20;}}
     internal bool Alert {get{return Error!=0 || Low;}}
@@ -23,7 +24,10 @@ internal class Item {
     }}
     internal string Why {get{
         switch(Error){
-            case 10:return "Windows 无法启动该设备。可在设备管理器检查驱动和连接。";
+            case 10:return "Windows 无法启动该设备。";
+            case 14:return "需要重启电脑才能使设备正常工作。";
+            case 18:return "Windows 要求重新安装设备驱动。";
+            case 31:case 39:return "Windows 无法加载此设备的驱动。";
             case 22:return "Windows 已禁用此设备。";
             case 28:return "Windows 未安装该设备的驱动。";
             case 43:return "设备已报告问题，Windows 已将其停止。";
@@ -56,6 +60,7 @@ internal class Item {
     internal static Item Single(Node n){
         var x=new Item{Id=n.Id,Name=n.Name,Kind=KindOf(n),Class=n.Class,Link=n.Link,Error=n.Error,Default=n.Default,Active=n.Role!="",
             Audio=n.Class=="AudioEndpoint" || n.Class=="MEDIA",Note=n.Role!=""?Channel(n):n.Class};
+        if(n.Role!="")x.Endpoints.Add(n);
         if(n.Power>=0){x.Value=n.Power;x.Level=x.Value+"%";x.Source="Windows 电量属性";}
         if(x.Link==""){
             string bus=n.Id.Split('\\')[0];
@@ -135,7 +140,7 @@ internal sealed class Catalog {
             }else if(group.Any(z=>z.Class=="Camera" || z.Class=="Image"))x.Kind="影像";
             else if(group.Any(z=>z.Class=="DiskDrive")){x.Kind="存储";x.Name=group.First(z=>z.Class=="DiskDrive").Name;}
             if(audio.Count>0){
-                x.Channels=audio.Select(Item.Channel).ToList();x.Default=audio.Any(z=>z.Default);
+                x.Endpoints=audio;x.Channels=audio.Select(Item.Channel).ToList();x.Default=audio.Any(z=>z.Default);
                 if(x.Note=="")x.Note=String.Join(" · ",x.Channels.Take(2).ToArray());
             }
             var power=group.FirstOrDefault(z=>z.Power>=0);

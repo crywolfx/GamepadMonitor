@@ -7,13 +7,14 @@ public partial class MonitorForm {
     const int White=Art.White,Sub=Art.Sub,Muted=Art.Muted,Blue=Art.Blue,Mint=Art.Mint,
               Orange=Art.Orange,Panel=Art.Panel,Line=Art.Line,Back=Art.Back,Red=Art.Red;
     protected override void OnPaint(PaintEventArgs e){
-        base.OnPaint(e);Render(e.Graphics,zoom);
+        base.OnPaint(e);if(overview)PaintDashboard(e.Graphics);else Render(e.Graphics,zoom);
+        QueueFrame();
     }
     void Render(Graphics gr,float scale){
         gr.Clear(Art.Ink(Back));gr.ScaleTransform(scale,scale);Art a=new Art(gr);
         a.Box(0.5f,0.5f,W-1,H-1,9,Back,Line);
         a.Logo(24,8,36);a.Text("星枢",69,26,17,White,true);a.Num("ORBIT",111,26,15,Jade,true);
-        if(hover>0 && hover<4)a.Box(hover==1?745:hover==2?804:851,7,42,36,8,hover==3?0xa8364c:Line);
+        if(hover>0 && hover<4)a.Box(hover==1?745:hover==2?804:851,7,42,36,8,Line);
         int pin=TopMost?Mint:hover==1?White:Sub;
         a.Stroke(pin,1.6f,761,18,771,18,769,20,769,25,773,29,759,29,763,25,763,20,761,18);
         a.Stroke(pin,1.6f,766,29,766,34);

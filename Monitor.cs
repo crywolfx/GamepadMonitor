@@ -33,7 +33,7 @@ public partial class MonitorForm: Form {
 
     public MonitorForm(EventWaitHandle evt){
         wake=evt;
-        Text="星枢 ORBIT 5.0.0";Name="PadWatch";
+        Text="星枢 ORBIT 5.1.0";Name="PadWatch";
         FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;
         DoubleBuffered=true;BackColor=Art.Ink(Art.Back);AutoScaleMode=AutoScaleMode.None;
         using(Graphics g=CreateGraphics()){
@@ -51,14 +51,14 @@ public partial class MonitorForm: Form {
         InitOverview(menu);InitDesk(menu);
         InitEditor(menu);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出监测",null,delegate{Close();});
+        menu.Items.Add("退出星枢",null,delegate{Close();});
         tray.ContextMenuStrip=menu;
         tray.MouseClick+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left)RestoreWindow();};
         tray.BalloonTipClicked+=delegate{RestoreWindow();};
         KeyPreview=true;
         timer.Tick+=delegate{Tick();};
         Shown+=delegate{tray.Visible=true;timer.Interval=16;timer.Start();Tick();};
-        FormClosed+=delegate{closing=true;timer.Stop();hub.Quit();tray.Visible=false;tray.Dispose();menu.Dispose();if(trayIcon!=null)trayIcon.Dispose();tips.Dispose();};
+        FormClosed+=delegate{closing=true;timer.Stop();ReleaseFrames();hub.Quit();tray.Visible=false;tray.Dispose();menu.Dispose();if(trayIcon!=null)trayIcon.Dispose();tips.Dispose();};
     }
     void RestoreWindow(){
         Show();WindowState=FormWindowState.Normal;Activate();BringToFront();timer.Interval=16;nextSlot=0;
@@ -80,8 +80,7 @@ public partial class MonitorForm: Form {
             return;
         }
         if(overview){OverviewTick(now);return;}
-        if(now-slide<280)Invalidate();
-        if(desk){timer.Interval=now-slide<260?16:300;RefreshDesk(false);return;}
+        if(desk){timer.Interval=300;RefreshDesk(false);return;}
         int period=visible && !details?16:visible?150:450;
         if(timer.Interval!=period)timer.Interval=period;
         if(now>=nextSlot && !editing && !busy){
@@ -179,7 +178,7 @@ public partial class MonitorForm: Form {
     protected override void OnMouseMove(MouseEventArgs e){
         base.OnMouseMove(e);int x=(int)(e.X/zoom),y=(int)(e.Y/zoom),h=Hit(x,y);
         if(hover!=h){hover=h;Cursor=h>0?Cursors.Hand:Cursors.Default;Invalidate();}
-        string t=h==1?"窗口置顶  Ctrl+T":h==2?"最小化到系统托盘":h==3?"退出监测":h==4?"重新查询手柄  F5":h==7?"按键映射  Ctrl+M":"";
+        string t=h==1?"窗口置顶  Ctrl+T":h==2?"最小化到系统托盘":h==3?"收起到托盘 · 右键托盘图标可退出":h==4?"重新查询手柄  F5":h==7?"按键映射  Ctrl+M":"";
         if(editing && h>=10 && h<14)t=SlotName(h-10);
         if(h==58 || h==206)t="编辑四个本地名称  F2";
         if(h>=100 && h<124)t=Profile.Names[Profile.Source(h-100)]+"    ·    点击模拟按下";
@@ -195,8 +194,7 @@ public partial class MonitorForm: Form {
         int h=Hit((int)(e.X/zoom),(int)(e.Y/zoom));
         if(h==-1){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
         else if(h==1){TopMost=!TopMost;Invalidate();}
-        else if(h==2)Hide();
-        else if(h==3)Close();
+        else if(h==2 || h==3)Hide();
         else if(h==400)HomeTab();
         else if(h==300 || h==301)ShowDesk(h==301);
         else if(overview)OverviewClick(h);
@@ -234,9 +232,10 @@ public partial class MonitorForm: Form {
 }
 static class Program {
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
-    [STAThread] static void Main(){
+    [STAThread] static void Main(string[] args){
+        if(args.Length!=0){Environment.ExitCode=Maintenance.DriverEntry(args);return;}
         bool first;
-        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v5",out first)){
+        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v51",out first)){
             if(!first){wake.Set();return;}
             SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MonitorForm(wake));

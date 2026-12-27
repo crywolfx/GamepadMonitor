@@ -8,7 +8,8 @@ namespace PadWatch {
 internal sealed class Node {
     internal string Id="",Name="",Class="",Link="",Root="",Description="",Role="",Audio="";
     internal int Error,Power=-1;
-    internal bool Default;
+    internal bool Default,Muted;
+    internal int Volume=-1;
 }
 internal static class Inventory {
     const string CM="cfgmgr32.dll";
@@ -81,8 +82,8 @@ internal static class Inventory {
         return nodes;
     }
 }
-// Read endpoint metadata only. No audio streams, output changes or microphone access.
-internal static class AudioInfo {
+// Only explicit user commands change endpoint volume. No recording or playback.
+internal static partial class AudioInfo {
     [ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]class MMDevices {}
     [ComImport,InterfaceType(ComInterfaceType.InterfaceIsIUnknown),Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
     interface AudioList {
@@ -99,9 +100,9 @@ internal static class AudioInfo {
     }
     [ComImport,InterfaceType(ComInterfaceType.InterfaceIsIUnknown),Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
     interface Volume {
-        void A();void B();void C();void D();void E();void F();
+        void A();void B();void C();void D();void SetLevel(float value,IntPtr context);void F();
         void Level(out float scalar);
-        void H();void I();void J();void K();void L();
+        void H();void I();void J();void K();void SetMute([MarshalAs(UnmanagedType.Bool)]bool value,IntPtr context);
         void Muted([MarshalAs(UnmanagedType.Bool)]out bool mute);
     }
     static void Release(object value){if(value!=null && Marshal.IsComObject(value))Marshal.ReleaseComObject(value);}
@@ -127,7 +128,7 @@ internal static class AudioInfo {
                             if(ep.Activate(ref iid,23,IntPtr.Zero,out volume)!=0)continue;
                             float scalar;bool mute;var meter=(Volume)volume;
                             meter.Level(out scalar);meter.Muted(out mute);
-                            node.Audio=mute?"静音":Math.Round(scalar*100)+"%";
+                            node.Muted=mute;node.Volume=(int)Math.Round(scalar*100);node.Audio=mute?"静音":Math.Round(scalar*100)+"%";
                         }catch(COMException){}finally{Release(volume);Release(ep);}
                     }
                 }finally{Release(devices);}

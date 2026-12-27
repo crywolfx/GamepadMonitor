@@ -29,8 +29,8 @@ public partial class MonitorForm {
                 Require(w.overview && !w.desk && w.Hit(329,22)==400,"opens on overview");
                 const string audio=@"USB\VID_0B05&PID_1AFA\TEST",kb=@"USB\VID_36B0&PID_3002\TEST",mouse=@"USB\VID_046D&PID_C539\TEST";
                 w.nodes.Add(new Node{Root=audio,Id=audio,Name="Demo headset",Class="USB",Link="USB"});
-                w.nodes.Add(new Node{Root=audio,Id="ep1",Name="耳机 (ROG Delta II)",Class="AudioEndpoint",Role="输出",Audio="45%",Link="USB"});
-                w.nodes.Add(new Node{Root=audio,Id="ep2",Name="麦克风 (ROG Delta II)",Class="AudioEndpoint",Role="麦克风",Audio="静音",Link="USB",Default=true});
+                w.nodes.Add(new Node{Root=audio,Id="ep1",Name="耳机 (ROG Delta II)",Class="AudioEndpoint",Role="输出",Audio="45%",Volume=45,Link="USB"});
+                w.nodes.Add(new Node{Root=audio,Id="ep2",Name="麦克风 (ROG Delta II)",Class="AudioEndpoint",Role="麦克风",Audio="静音",Volume=72,Muted=true,Link="USB",Default=true});
                 w.nodes.Add(new Node{Root=kb,Id=kb,Name="Keyboard receiver",Class="USB",Link="USB"});
                 w.nodes.Add(new Node{Root=mouse,Id=mouse,Name="Mouse receiver",Class="USB",Link="USB"});
                 w.nodes.Add(new Node{Root="display",Id="display",Name="Generic Monitor (Studio 27)",Class="Monitor"});
