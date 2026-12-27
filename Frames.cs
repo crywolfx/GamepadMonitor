@@ -36,13 +36,13 @@ public partial class MonitorForm {
                 frameQueued=false;
                 if(!focused || !Visible)return;
                 if(!anim && overview && openId=="" && Working)
-                    Invalidate(new Rectangle((int)(752*zoom),(int)(75*zoom),(int)(33*zoom),(int)(34*zoom)));
+                    Invalidate(new Rectangle((int)((Rail+752)*zoom),(int)(75*zoom),(int)(33*zoom),(int)(34*zoom)));
                 else Invalidate();
             });
         });
     }
     void CachePage(){
-        string key=listVersion+"|"+(hover<430 || hover==453?hover:0)+"|"+focused+"|"+query.Focused+"|"+Working+"|"+TopMost+"|"+message+"|"+stamp+"|"+controlBusy;
+        string key=listVersion+"|"+(hover<430 || hover==453 || hover>=501?hover:0)+"|"+focused+"|"+query.Focused+"|"+Working+"|"+TopMost+"|"+message+"|"+stamp+"|"+controlBusy+"|"+journalVersion;
         if(pageCache!=null && pageCache.Size!=ClientSize)ReleaseFrames();
         if(pageCache!=null && pageToken==key)return;
         if(pageCache==null)pageCache=new Bitmap(ClientSize.Width,ClientSize.Height,PixelFormat.Format32bppPArgb);
@@ -53,7 +53,7 @@ public partial class MonitorForm {
     void CacheDrawer(Item row){
         string key=listVersion+"|"+row.Id+"|"+hover+"|"+controlEpoch;
         if(drawerCache!=null && drawerToken==key)return;
-        if(drawerCache==null)drawerCache=new Bitmap(ClientSize.Width-(int)(442*zoom),ClientSize.Height-(int)(53*zoom),PixelFormat.Format32bppPArgb);
+        if(drawerCache==null)drawerCache=new Bitmap(ClientSize.Width-(int)((Rail+442)*zoom),ClientSize.Height-(int)(53*zoom),PixelFormat.Format32bppPArgb);
         using(var g=Graphics.FromImage(drawerCache)){
             g.Clear(Art.Ink(Panel));g.ScaleTransform(zoom,zoom);g.TranslateTransform(-442,-53);
             DrawControls(new Art(g),row);
@@ -67,21 +67,17 @@ public partial class MonitorForm {
         long now=clock.ElapsedMilliseconds;
         int shift=motion && now-turn<200 && openId==""?(int)Math.Round(14*zoom*(1-Ease(turn,200))):0;
         if(shift>0){
-            int x=(int)(30*zoom),y=(int)(194*zoom),bottom=(int)(584*zoom);
+            int x=(int)((Rail+30)*zoom),y=(int)(194*zoom),bottom=(int)(584*zoom);
             var save=g.Save();
             g.ExcludeClip(new Rectangle(x,y,(int)(840*zoom),bottom-y));g.DrawImageUnscaled(pageCache,0,0);g.Restore(save);
             save=g.Save();g.SetClip(new Rectangle(x,y,(int)(840*zoom),bottom-y),CombineMode.Intersect);
-            using(var b=new SolidBrush(Art.Ink(0x121a27)))g.FillRectangle(b,x,y,(int)(840*zoom),shift);
+            using(var b=new SolidBrush(Art.Ink(Panel)))g.FillRectangle(b,x,y,(int)(840*zoom),shift);
             g.DrawImageUnscaled(pageCache,0,shift);g.Restore(save);
         }else g.DrawImageUnscaled(pageCache,0,0);
         g.CompositingMode=mode;
         var st=g.Save();g.ScaleTransform(zoom,zoom);
-        var art=new Art(g);RefreshSymbol(art);
+        g.TranslateTransform(Rail,0);var art=new Art(g);RefreshSymbol(art);
         DrawList(art,shift/zoom,true);
-        if(motion && now-slide<210){
-            float amount=Ease(slide,210)*42;
-            art.Box(314,40,46,4,0,0x151e2b);art.Box(337-amount/2,41,amount,2,1,Jade);
-        }
         g.Restore(st);
         if(openId!=""){
             var row=visibleItems.FirstOrDefault(v=>v.Id==openId);
@@ -91,8 +87,8 @@ public partial class MonitorForm {
             float p=leavingPanel?startFraction*(1-Ease(closeTime,145)):Ease(drawerTime,195);
             int y=(int)(53*zoom);
             if(p>0){
-                int left=(int)Math.Round((442+458*(1-p))*zoom);
-                using(var b=new SolidBrush(Color.FromArgb((int)(140*p),4,9,17)))g.FillRectangle(b,0,y,left,ClientSize.Height-y);
+                int left=(int)Math.Round((Rail+442+458*(1-p))*zoom);
+                using(var b=new SolidBrush(Color.FromArgb((int)(82*p),26,32,61)))g.FillRectangle(b,(int)(Rail*zoom),y,left-(int)(Rail*zoom),ClientSize.Height-y);
                 g.CompositingMode=CompositingMode.SourceCopy;
                 g.DrawImageUnscaled(drawerCache,left,y);g.CompositingMode=mode;
             }else if(leavingPanel)leavingPanel=false;

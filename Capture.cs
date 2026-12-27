@@ -103,6 +103,7 @@ public partial class MonitorForm {
         return s.ToString();
     }
     void OnPhysical(int bits){
+        if(configLocked || replaying || controlBusy)return;
         rawActivity=clock.ElapsedMilliseconds;downMask=bits;
         if(!ready){ready=true;neutral=false;if(bits!=0)entryMessage="请先松开手柄按键。";}
         if(bits==0){
@@ -128,7 +129,8 @@ public partial class MonitorForm {
             selected=pending;pending=-1;lastSource=selected;lastTarget=id;
             byte value=selected==id+8?(byte)255:(byte)id;
             bool already=draft[selected]==value;
-            draft[selected]=value;loaded="";
+            var before=(byte[])draft.Clone();string prior=loaded;
+            draft[selected]=value;loaded="";DraftEdit(before,prior,"按键映射 · "+Profile.Names[selected]);
             entryMessage=(already?"已存在  ":"已录入  ")+Profile.Names[selected]+" → "+Profile.Label(value)+"。松开后可继续下一条，完成后点击「写入手柄」。";
         }
         Invalidate();
@@ -139,10 +141,10 @@ public partial class MonitorForm {
         string key=downMask!=0?PhysNames(downMask):lastPressed;
         if(key.Length>11)key=key.Substring(0,10)+"…";
         bool asleep=streamRetry==long.MaxValue;
-        string stage=!autoMode?"点击左侧原键，再选右侧目标键":!ready?(asleep?"点击「按键录入」继续":"正在连接按键接口…"):
+        string stage=configLocked?"已锁定 · 仅供查看":!autoMode?"点击左侧原键，再选右侧目标键":!ready?(asleep?"点击「按键录入」继续":"正在连接按键接口…"):
             pending>=0?Profile.Names[pending]+"    →    请按目标键":lastTarget>=0?Profile.Names[lastSource]+"    →    "+Profile.Label(lastTarget)+"    ·    可继续录入":"请按原键，再按目标键";
         a.Text(stage,289,153,16,White,true);
-        a.Box(643,134,229,39,9,downMask!=0?0x153c35:Panel,downMask!=0?Mint:Line);
+        a.Box(643,134,229,39,9,downMask!=0?0xe2f6ef:Panel,downMask!=0?Mint:Line);
         a.Text(!ready?"实体键":downMask!=0?"正在按":"上次按键",655,153,13,Sub);
         a.Text(key==""?"—":key,857,153,key.Length>8?13:16,downMask!=0?Mint:Blue,true,2);
         if(autoMode){Diagram(a);return;}
@@ -154,7 +156,7 @@ public partial class MonitorForm {
             int x=44+i%4*100,y=238+i/4*48;
             int bit=i<8?16+(i+2)%8:i-8;
             bool chosen=i==selected,dirty=draft[i]!=profile.Keys[i],held=(downMask&(1<<bit))!=0;
-            a.Box(x,y,92,41,8,held?0x164338:chosen?0x273d60:hover==70+i?0x233248:0x101827,held?Mint:chosen?Blue:Line);
+            a.Box(x,y,92,41,8,held?0xe5f8ef:chosen?0xe8eaff:hover==70+i?0xeef1ff:0xf7f8fc,held?Mint:chosen?Blue:Line);
             a.Text(Profile.Names[i],x+8,y+20,i>=8 && i<=11?12:14,held?Mint:chosen?Blue:White,true);
             string target=draft[i]==255?"默认":Profile.Label(draft[i]);
             a.Text(target,x+84,y+20,12,dirty?Orange:draft[i]!=255?Blue:Muted,draft[i]!=255,2);

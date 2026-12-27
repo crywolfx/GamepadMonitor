@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace PadWatch {
 internal static partial class AudioInfo {
     // -5/+5 change the endpoint scalar, 0 requests an explicit mute state, 1000 reads only.
-    internal static string Adjust(string id,int step,bool mute,int target=-1){
+    internal static string Adjust(string id,int step,bool mute,int target=-1,Action<int,bool> read=null){
         if(target>100 || target< -1)throw new ArgumentOutOfRangeException();
         if(step!=1000 && step!=0 && step!=-5 && step!=5)throw new ArgumentException();
         var list=(AudioList)new MMDevices();
@@ -29,6 +29,7 @@ internal static partial class AudioInfo {
                             else if(step==0)v.SetMute(mute,IntPtr.Zero);
                             else if(step!=1000)v.SetLevel(Math.Min(1f,Math.Max(0f,level+step/100f)),IntPtr.Zero);
                             v.Level(out level);v.Muted(out muted);
+                            if(read!=null)read((int)Math.Round(100*level),muted);
                             return (flow==0?"输出":"麦克风")+" "+Math.Round(100*level)+"%"+(muted?" · 已静音":" · 未静音");
                         }finally{Release(o);Release(ep);}
                     }

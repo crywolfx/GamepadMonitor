@@ -98,7 +98,7 @@ public partial class MonitorForm {
                     CheckUI(w.Hit(777,133)==405,"global repair entry");
                     w.ReleaseFrames();CheckUI(w.pageCache==null && w.drawerCache==null,"release cached bitmaps");
                 }
-                w.OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,(int)(872*w.zoom),(int)(25*w.zoom),0));
+                w.OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,(int)((Rail+872)*w.zoom),(int)(25*w.zoom),0));
                 CheckUI(!w.IsDisposed && !w.closing && !w.Visible && w.tray.ContextMenuStrip.Items.Cast<ToolStripItem>().Any(m=>m.Text=="退出星枢"),"close button keeps tray exit available");
                 w.timer.Stop();
             }

@@ -89,7 +89,7 @@ public partial class MonitorForm {
         return result;
     }
     void QuickRepair(Item selected){
-        if(controlBusy)return;
+        if(controlBusy || Guard())return;
         var issues=(selected==null?catalog.Issues:new List<Item>{selected}).Where(x=>x.Error>0).ToList();
         var batch=issues.Where(x=>Maintenance.Plan(x)!="").Take(32).ToList();
         if(batch.Count==0){

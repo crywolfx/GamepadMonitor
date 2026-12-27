@@ -15,6 +15,28 @@ internal sealed class MacroEditor:Form {
     readonly Button[] record=new Button[2];
     readonly Label hint=new Label();
     int listening=-1;
+    sealed class Snapshot {
+        internal int[] Steps,Delays;
+        internal int Selection;
+    }
+    readonly List<Snapshot> undo=new List<Snapshot>(),redo=new List<Snapshot>();
+    Button undoButton,redoButton;
+    Snapshot SnapshotOfSteps(){
+        return new Snapshot{Steps=Result.Steps.ToArray(),Delays=Result.Delays.ToArray(),Selection=list.SelectedIndex};
+    }
+    void SyncHistory(){
+        undoButton.Enabled=undo.Count!=0;redoButton.Enabled=redo.Count!=0;
+    }
+    internal void ReplaySteps(bool forward){
+        Listen(-1);
+        var src=forward?redo:undo;var dst=forward?undo:redo;
+        if(src.Count==0)return;
+        dst.Add(SnapshotOfSteps());
+        var target=src.Last();src.RemoveAt(src.Count-1);
+        Result.Steps=target.Steps.ToList();Result.Delays=target.Delays.ToList();
+        RefreshList(target.Selection);SyncHistory();
+        hint.Text=forward?"已重做一步":"已撤销一步";
+    }
     readonly List<Macro> others;
     internal static int Chord(Keys keys){
         return (int)(keys&Keys.KeyCode)+((keys&Keys.Control)!=0?512:0)+((keys&Keys.Shift)!=0?1024:0)+((keys&Keys.Alt)!=0?256:0);
@@ -27,6 +49,9 @@ internal sealed class MacroEditor:Form {
             if((data&Keys.KeyCode)==Keys.Escape)Listen(-1);
             else if(Macro.KeysList.Contains((int)(data&Keys.KeyCode)))CaptureKey(Chord(data));
             return true;
+        }
+        if(!title.Focused && (data==(Keys.Control|Keys.Z) || data==(Keys.Control|Keys.Y) || data==(Keys.Control|Keys.Shift|Keys.Z))){
+            ReplaySteps(data!=(Keys.Control|Keys.Z));return true;
         }
         return base.ProcessCmdKey(ref msg,data);
     }
@@ -53,7 +78,8 @@ internal sealed class MacroEditor:Form {
         for(int i=0;i<Result.Steps.Count;i++)list.Items.Add(String.Format("  {0:00}     {1,-25}   + {2} ms",i+1,Macro.KeyName(Result.Steps[i]),Result.Delays[i]));
         if(list.Items.Count>0)list.SelectedIndex=Math.Min(Math.Max(next,0),list.Items.Count-1);
     }
-    void Change(int mode){
+    internal void Change(int mode){
+        var before=SnapshotOfSteps();
         Listen(-1);
         int i=list.SelectedIndex,n=Result.Steps.Count;
         if(mode==0){
@@ -67,6 +93,9 @@ internal sealed class MacroEditor:Form {
             int key=Result.Steps[i],ms=Result.Delays[i];
             Result.Steps.RemoveAt(i);Result.Delays.RemoveAt(i);Result.Steps.Insert(j,key);Result.Delays.Insert(j,ms);i=j;
         }
+        if(!Result.Steps.SequenceEqual(before.Steps) || !Result.Delays.SequenceEqual(before.Delays)){
+            undo.Add(before);if(undo.Count>50)undo.RemoveAt(0);redo.Clear();SyncHistory();
+        }
         RefreshList(i);
     }
     T Place<T>(T c,int x,int y,int w,int h)where T:Control{
@@ -79,7 +108,7 @@ internal sealed class MacroEditor:Form {
     }
     Button Btn(string s,int x,int y,int w,bool primary){
         var b=Place(new Button{Text=s,FlatStyle=FlatStyle.Flat},x,y,w,34);
-        b.FlatAppearance.BorderSize=0;
+        b.FlatAppearance.BorderSize=primary?0:1;b.FlatAppearance.BorderColor=Art.Ink(Art.Line);
         if(primary){b.BackColor=Art.Ink(Art.Blue);b.ForeColor=BackColor;}
         return b;
     }
@@ -87,7 +116,7 @@ internal sealed class MacroEditor:Form {
         Caption(row==0?"触发键":"动作键",22,y,72);
         box.DropDownStyle=ComboBoxStyle.DropDownList;box.FlatStyle=FlatStyle.Flat;
         box.Items.AddRange(Macro.KeysList.Select(k=>(object)Macro.KeyName(k)).ToArray());
-        Place(box,95,y,167,30);box.BackColor=Art.Ink(0xe3ebfd);box.ForeColor=BackColor;
+        Place(box,95,y,167,30);box.BackColor=Art.Ink(Art.Panel);box.ForeColor=Art.Ink(Art.White);
         for(int i=0;i<3;i++){
             var cb=Place(new CheckBox{Text=new[]{"Ctrl","Alt","Shift"}[i]},276+i*72,y,72,29);
             cb.BackColor=BackColor;mods[row*3+i]=cb;
@@ -117,10 +146,24 @@ internal sealed class MacroEditor:Form {
         Btn("替换选中",398,173,110,false).Click+=delegate{Change(1);};
         Btn("移除",518,173,104,false).Click+=delegate{Change(2);};
         Place(list,24,225,480,185);list.BorderStyle=BorderStyle.None;list.IntegralHeight=false;
-        list.Font=new Font("Consolas",16,GraphicsUnit.Pixel);
+        list.Font=new Font("Segoe UI",15,GraphicsUnit.Pixel);
+        list.DrawMode=DrawMode.OwnerDrawFixed;list.ItemHeight=38;
+        list.DrawItem+=delegate(object sender,DrawItemEventArgs e){
+            if(e.Index<0 || e.Index>=Result.Steps.Count)return;
+            int i=e.Index;var saved=e.Graphics.Save();
+            e.Graphics.TranslateTransform(e.Bounds.Left,e.Bounds.Top);float k=e.Bounds.Height/38f;e.Graphics.ScaleTransform(k,k);
+            var a=new Art(e.Graphics);bool on=(e.State&DrawItemState.Selected)!=0;
+            a.Box(0,0,e.Bounds.Width/k,38,0,on?0xe8eaff:Art.Panel);
+            a.Num((i+1).ToString("00"),18,19,13,Art.Muted,true);
+            a.Text(Macro.KeyName(Result.Steps[i]),62,19,14,on?Art.Blue:Art.White,true);
+            a.Num("+ "+Result.Delays[i]+" ms",e.Bounds.Width/k-18,19,14,Art.Sub,false,2);
+            a.g.Restore(saved);
+        };
         list.SelectedIndexChanged+=delegate{int i=list.SelectedIndex;if(i>=0){SetCombo(1,Result.Steps[i]);delay.Value=Result.Delays[i];}};
         Btn("上移",518,225,104,false).Click+=delegate{Change(3);};
         Btn("下移",518,271,104,false).Click+=delegate{Change(4);};
+        undoButton=Btn("撤销",518,329,104,false);redoButton=Btn("重做",518,375,104,false);
+        undoButton.Click+=delegate{ReplaySteps(false);};redoButton.Click+=delegate{ReplaySteps(true);};SyncHistory();
         Place(hint,24,426,605,50);hint.ForeColor=Art.Ink(Art.Mint);hint.BackColor=BackColor;
         var cancel=Btn("取消",395,483,96,false);cancel.DialogResult=DialogResult.Cancel;CancelButton=cancel;
         Btn("保存宏",505,483,117,true).Click+=delegate{
@@ -142,7 +185,7 @@ internal sealed class MacroEditor:Form {
         }
         if(Math.Abs(scale-1)>0.01){
             Scale(new SizeF(scale,scale));Font=new Font("Microsoft YaHei UI",14*scale,GraphicsUnit.Pixel);
-            list.Font=new Font("Consolas",16*scale,GraphicsUnit.Pixel);
+            list.Font=new Font("Segoe UI",15*scale,GraphicsUnit.Pixel);list.ItemHeight=(int)(38*scale);
         }
     }
 }

@@ -9,11 +9,11 @@ namespace PadWatch {
 public class Art {
     public Graphics g;
     public static Color Ink(int n){return Color.FromArgb(255,n>>16,(n>>8)&255,n&255);}
-    public const int White=0xf1f5ff, Sub=0xa6b4ca, Muted=0x8494ad, Mint=0x55e4bc, Blue=0x90adff,
-        Back=0x0d121c, Panel=0x161e2c, Line=0x28354a, Orange=0xffbd78, Red=0xff8492;
+    public const int White=0x1b213b, Sub=0x505c75, Muted=0x69758e, Mint=0x087c64, Blue=0x514ddc,
+        Back=0xf3f5fb, Panel=0xffffff, Line=0xdfe4ef, Orange=0xb95c17, Red=0xc43050;
     public Art(Graphics graphics){
         g=graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-        g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+        g.TextRenderingHint=TextRenderingHint.AntiAlias;
     }
     public static GraphicsPath Shape(float x,float y,float w,float h,float r){
         GraphicsPath p=new GraphicsPath();
@@ -54,12 +54,12 @@ public class Art {
     public void Logo(float x,float y,float w){
         GraphicsState s=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(w/64,w/64);
         // Flat orbital mark. Render the same vector at every icon size.
-        Dot(32,32,31,0x122435);
+        Box(1,1,62,62,18,0x5657e9);
         g.TranslateTransform(32,32);g.RotateTransform(-34);
-        using(var p=new Pen(Ink(0x69efd2),4.6f))g.DrawEllipse(p,-28,-12,56,24);
-        Dot(0,0,14,0x122435);
-        Dot(0,0,11,0x78efdb);
-        Dot(21,-8,7,0x122435);Dot(21,-8,4.7f,0xffc785);
+        using(var p=new Pen(Ink(0xffffff),4.6f))g.DrawEllipse(p,-28,-12,56,24);
+        Dot(0,0,14,0x5657e9);
+        Dot(0,0,11,0xffffff);
+        Dot(21,-8,7,0x5657e9);Dot(21,-8,4.7f,0xffc06b);
         g.Restore(s);
     }
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
@@ -69,9 +69,9 @@ public class Art {
                 Art a=new Art(gg);
                 if(bars<0)a.Logo(0,0,64);
                 else{
-                    a.Box(0,2,64,60,14,0x152132,0x384c68);
+                    a.Box(0,2,64,60,14,0xf6f7ff,0xd1d5e6);
                     a.Num(bars.ToString(),32,27,bars==100?32:40,White,true,1);
-                    a.Box(9,48,46,6,3,0x42516b);a.Box(9,48,46*bars/100f,6,3,bars<=20?Orange:Mint);
+                    a.Box(9,48,46,6,3,0xd9dff1);a.Box(9,48,46*bars/100f,6,3,bars<=20?Orange:Mint);
                 }
             }
             IntPtr h=b.GetHicon();
@@ -99,7 +99,7 @@ public class Art {
             int x=left?54:241;bool pressed=p.Down(left?256:512);
             Box(x+8,0,51,27,10,(left?p.LT:p.RT)>0?Mint:0x34435d,0x4a607f);
             Box(x,8,65,25,9,pressed?Mint:0x27364d,0x597093);
-            Num(left?"LB":"RB",x+32,16,11,pressed?Back:Sub,true,1);
+            Num(left?"LB":"RB",x+32,16,11,pressed?Back:0xcad4ed,true,1);
         }
         using(GraphicsPath path=new GraphicsPath()){
             path.AddBezier(180,34,128,34,126,24,84,24);
@@ -116,11 +116,11 @@ public class Art {
             path.AddBezier(333,77,325,42,312,24,276,24);
             path.AddBezier(276,24,234,24,232,34,180,34);
             path.CloseFigure();
-            using(LinearGradientBrush grad=new LinearGradientBrush(new Point(0,23),new Point(0,196),Ink(0x354762),Ink(0x1a2537)))g.FillPath(grad,path);
-            using(Pen line=new Pen(Ink(0x5e7495),1.4f))g.DrawPath(line,path);
+            using(LinearGradientBrush grad=new LinearGradientBrush(new Point(0,23),new Point(0,196),Ink(0x555b83),Ink(0x202340)))g.FillPath(grad,path);
+            using(Pen line=new Pen(Ink(0x33365a),1.4f))g.DrawPath(line,path);
         }
-        Stroke(0x526587,1,22,168,36,119,53,101);
-        Stroke(0x526587,1,338,168,324,119,307,101);
+        Stroke(0x757eaf,1,22,168,36,119,53,101);
+        Stroke(0x757eaf,1,338,168,324,119,307,101);
         Stick(80,69,p.LX,p.LY,p.Down(64));Stick(230,116,p.RX,p.RY,p.Down(128));
         Key(280,47,names[3],p.Down(32768),0xffd378);Key(258,69,names[2],p.Down(16384),0x85bcff);
         Key(302,69,names[1],p.Down(8192),0xff8b90);Key(280,91,names[0],p.Down(4096),0x7fe1b1);
@@ -130,14 +130,14 @@ public class Art {
             GraphicsState origin=g.Save();g.TranslateTransform(130,116);g.RotateTransform(i*90);
             int mask=new int[]{1,8,2,4}[i];
             if(p.Down(mask))Box(-8,-22,16,16,3,Mint);
-            Stroke(p.Down(mask)?Back:Sub,1.6f,-3,-14,0,-17,3,-14);g.Restore(origin);
+            Stroke(p.Down(mask)?Back:0xcad4ed,1.6f,-3,-14,0,-17,3,-14);g.Restore(origin);
         }
-        Dot(180,63,14,0x1b2638,0x546988);Stroke(Blue,2,171,64,175,64,178,57,182,69,185,62,188,62);
+        Dot(180,63,14,0x1b2638,0x546988);Stroke(0xb4bcff,2,171,64,175,64,178,57,182,69,185,62,188,62);
         for(int i=0;i<2;i++){
             int x=i==0?143:217;bool down=p.Down(i==0?32:16);
             Box(x-12,60,24,14,7,down?Mint:0x182233,0x506581);
-            if(i==0){Stroke(down?Back:Sub,1.3f,x+4,67,x-4,67);Stroke(down?Back:Sub,1.3f,x-1,64,x-4,67,x-1,70);}
-            else for(int j=0;j<3;j++)Stroke(down?Back:Sub,1,x-4,64+j*3,x+4,64+j*3);
+            if(i==0){Stroke(down?Back:0xcad4ed,1.3f,x+4,67,x-4,67);Stroke(down?Back:0xcad4ed,1.3f,x-1,64,x-4,67,x-1,70);}
+            else for(int j=0;j<3;j++)Stroke(down?Back:0xcad4ed,1,x-4,64+j*3,x+4,64+j*3);
         }
         Box(166,93,28,4,2,Blue);g.Restore(save);
     }

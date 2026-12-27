@@ -154,7 +154,7 @@ public partial class MonitorForm {
         for(int i=0;i<4 && i+4*pickerPage<devices.Count;i++){
             int k=i+4*pickerPage,y=128+i*66;
             Controller c=devices[k];bool on=active!=null && c.Identity==active.Identity;
-            a.Box(28,y,844,60,11,on?0x213250:hover==210+i?0x27344a:Panel,on?Blue:Line);
+            a.Box(28,y,844,60,11,on?0xeeeeff:hover==210+i?0xf8f9ff:Panel,on?Blue:Line);
             a.Num((k+1).ToString("00"),51,y+30,16,on?Blue:Muted,true);
             a.Text(TrimText(c.Name,33),96,y+18,15,White,true);
             string link=on && current.OK?current.Link:Bus.Label(c,0);
@@ -172,7 +172,7 @@ public partial class MonitorForm {
             a.Text(title,28,91,size,White,true);
             int c=focused && (hasInput||current.OK)?Mint:Orange;
             string status=!focused?"已暂停":active==null?"搜索中":Status;
-            a.Box(pos,78,93,27,14,c==Mint?0x15332f:0x3e3024);a.Dot(pos+14,91.5f,3.5f,c);
+            a.Box(pos,78,93,27,14,c==Mint?0xe1f7ef:0xfff0df);a.Dot(pos+14,91.5f,3.5f,c);
             a.Text(status,pos+24,91,13,c,true);
         }
         string sub=active==null?"支持 USB 有线、蓝牙和无线接收器":current.Reason;
@@ -188,7 +188,7 @@ public partial class MonitorForm {
             a.Num(pct+"%",49,232,46,White,true);
             a.Text(current.Source,418,183,13,Blue,true,2);
             a.Text(!focused?"上次读数":current.Power>=0?current.Charge:"系统读数",418,238,14,Sub,false,2);
-            a.Box(52,278,365,14,5,0x304057);a.Box(52,278,365*pct/100f,14,5,pct<=20?Orange:Mint);
+            a.Box(52,278,365,14,5,0xe8ebf5);a.Box(52,278,365*pct/100f,14,5,pct<=20?Orange:Mint);
         }else if(current.Level>=0){
             a.Text(current.Battery,51,233,31,White,true);a.Text("XInput 电量档位",418,235,14,Sub,false,2);
             for(int i=0;i<3;i++)a.Box(52+i*123,278,118,14,4,i<current.Level?current.Level==1?Orange:Mint:Line);
@@ -205,7 +205,7 @@ public partial class MonitorForm {
         for(int i=0;i<hub.ButtonCount;i++){
             int x=52+(i%16)*30,y=420+i/16*36;
             bool on=(hub.Buttons&(1UL<<i))!=0;
-            a.Box(x,y,26,28,6,on?Mint:0x202f46);a.Num((i+1).ToString(),x+13,y+14,12,on?Back:Sub,true,1);
+            a.Box(x,y,26,28,6,on?Mint:0xe8ecf6);a.Num((i+1).ToString(),x+13,y+14,12,on?Back:Sub,true,1);
         }
         for(int i=0;i<hub.AxisCount;i++){
             int x=555+i/6*150,y=403+i%6*29;

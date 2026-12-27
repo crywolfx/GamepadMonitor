@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -10,7 +11,7 @@ using Timer=System.Windows.Forms.Timer;
 
 namespace PadWatch {
 public partial class MonitorForm: Form {
-    const int W=900,H=648;
+    const int Rail=176,W=Rail+900,H=648;
     float zoom;
     Timer timer=new Timer();
     NotifyIcon tray;
@@ -33,7 +34,7 @@ public partial class MonitorForm: Form {
 
     public MonitorForm(EventWaitHandle evt){
         wake=evt;
-        Text="星枢 ORBIT 5.2.0";Name="PadWatch";
+        Text="星枢 ORBIT 6.0.0";Name="PadWatch";
         FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;
         DoubleBuffered=true;BackColor=Art.Ink(Art.Back);AutoScaleMode=AutoScaleMode.None;
         using(Graphics g=CreateGraphics()){
@@ -49,7 +50,7 @@ public partial class MonitorForm: Form {
         ContextMenuStrip menu=new ContextMenuStrip();
         menu.Items.Add("显示监测窗口",null,delegate{RestoreWindow();});
         InitOverview(menu);InitDesk(menu);
-        InitEditor(menu);
+        InitEditor(menu);InitGuard(menu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出星枢",null,delegate{Close();});
         tray.ContextMenuStrip=menu;
@@ -58,7 +59,7 @@ public partial class MonitorForm: Form {
         KeyPreview=true;
         timer.Tick+=delegate{Tick();};
         Shown+=delegate{tray.Visible=true;timer.Interval=16;timer.Start();Tick();};
-        FormClosed+=delegate{closing=true;timer.Stop();ReleaseFrames();hub.Quit();tray.Visible=false;tray.Dispose();menu.Dispose();if(trayIcon!=null)trayIcon.Dispose();tips.Dispose();};
+        FormClosed+=delegate{closing=true;timer.Stop();ReleaseFrames();if(orbitScene!=null)orbitScene.Dispose();hub.Quit();tray.Visible=false;tray.Dispose();menu.Dispose();if(trayIcon!=null)trayIcon.Dispose();tips.Dispose();};
     }
     void RestoreWindow(){
         Show();WindowState=FormWindowState.Normal;Activate();BringToFront();timer.Interval=16;nextSlot=0;
@@ -72,6 +73,7 @@ public partial class MonitorForm: Form {
         }
     }
     void Tick(){
+        if(feedback!="" && clock.ElapsedMilliseconds>=feedbackUntil){feedback="";JournalChanged();}
         if(wake!=null && wake.WaitOne(0))RestoreWindow();
         long now=clock.ElapsedMilliseconds;
         bool visible=Visible && WindowState==FormWindowState.Normal;
@@ -104,7 +106,7 @@ public partial class MonitorForm: Form {
         if(streamRunning && ready && now-rawActivity>60000){
             StopStream();streamRetry=long.MaxValue;entryMessage="60 秒未按键，录入已暂停。点击「按键录入」继续。";Invalidate();
         }
-        if(editing && profile!=null && !busy && !streamRunning && !checking && now>=streamRetry)StartStream();
+        if(!configLocked && editing && profile!=null && !busy && !streamRunning && !checking && now>=streamRetry)StartStream();
         if(!busy && !checking && !streamRunning && !editing && now>=nextCheck){
             if(active==null){nextCheck=now+2000;return;}
             if(!active.VendorPort){Receive(hub.Sample(active,hasInput));return;}
@@ -159,7 +161,7 @@ public partial class MonitorForm: Form {
         catch(ExternalException){MessageBox.Show("剪贴板正忙，请稍后再试。");}
     }
     int Hit(int x,int y){
-        if(y<51){if(x>=278 && x<623 && y>=8 && y<=44)return x<393?400:x<508?300:301;if(x>848)return 3;if(x>799)return 2;if(x>741)return 1;return -1;}
+        if(y<53 || x<0)return ShellHit(x,y);
         if(overview)return OverviewHit(x,y);
         if(desk)return DeskHit(x,y);
         if(editing)return EditorHit(x,y);
@@ -176,10 +178,14 @@ public partial class MonitorForm: Form {
         return 0;
     }
     protected override void OnMouseMove(MouseEventArgs e){
-        base.OnMouseMove(e);int x=(int)(e.X/zoom),y=(int)(e.Y/zoom),h=Hit(x,y);
+        base.OnMouseMove(e);int x=(int)(e.X/zoom)-Rail,y=(int)(e.Y/zoom),h=Hit(x,y);
         if(UpdateDrag(x,y))return;
         if(hover!=h){hover=h;Cursor=h>0?Cursors.Hand:Cursors.Default;Invalidate();}
         string t=h==1?"窗口置顶  Ctrl+T":h==2?"最小化到系统托盘":h==3?"收起到托盘 · 右键托盘图标可退出":h==4?"重新查询手柄  F5":h==7?"按键映射  Ctrl+M":"";
+        if(h==501)t="锁定或解锁配置  Ctrl+Shift+L";
+        if(h==502)t=(past.Count==0?"撤销":"撤销 "+past.Last().Label)+"  Ctrl+Z";
+        if(h==503)t=(future.Count==0?"重做":"重做 "+future.Last().Label)+"  Ctrl+Y";
+        if(h==504)t="本次运行的操作记录";
         if(editing && h>=10 && h<14)t=SlotName(h-10);
         if(h==58 || h==206)t="编辑四个本地名称  F2";
         if(h>=100 && h<124)t=Profile.Names[Profile.Source(h-100)]+"    ·    点击模拟按下";
@@ -192,8 +198,12 @@ public partial class MonitorForm: Form {
     protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=0;Invalidate();}
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;
-        int h=Hit((int)(e.X/zoom),(int)(e.Y/zoom));
-        if(overview && BeginDrag(h,(int)(e.X/zoom),(int)(e.Y/zoom)))return;
+        int h=Hit((int)(e.X/zoom)-Rail,(int)(e.Y/zoom));
+        if(overview && BeginDrag(h,(int)(e.X/zoom)-Rail,(int)(e.Y/zoom)))return;
+        if(h==501){ToggleGuard();return;}
+        if(h==502 || h==503){Step(h==503);return;}
+        if(h==504){HistoryMenu();return;}
+        if(h==505){OpenEditor();return;}
         if(h==-1){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
         else if(h==1){TopMost=!TopMost;Invalidate();}
         else if(h==2 || h==3)Hide();
@@ -211,6 +221,10 @@ public partial class MonitorForm: Form {
     }
     protected override void OnKeyDown(KeyEventArgs e){
         base.OnKeyDown(e);
+        if(e.Control && e.Shift && e.KeyCode==Keys.L){e.SuppressKeyPress=true;ToggleGuard();return;}
+        if(e.Control && !e.Alt && (e.KeyCode==Keys.Z || e.KeyCode==Keys.Y) && !query.Focused){
+            e.SuppressKeyPress=true;Step(e.KeyCode==Keys.Y || e.Shift);return;
+        }
         if(e.Control && e.KeyCode==Keys.D1){HomeTab();return;}
         if(e.Control && e.KeyCode==Keys.D2){ShowDesk(false);return;}
         if(e.Control && e.KeyCode==Keys.K){ShowDesk(true);return;}
@@ -235,9 +249,10 @@ public partial class MonitorForm: Form {
 static class Program {
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args){
+        if(args.Length!=0 && MonitorForm.LockedFile(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"orbit-lock.txt"))){Environment.ExitCode=5;return;}
         if(args.Length!=0){Environment.ExitCode=Maintenance.DriverEntry(args);return;}
         bool first;
-        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v52",out first)){
+        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v60",out first)){
             if(!first){wake.Set();return;}
             SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MonitorForm(wake));

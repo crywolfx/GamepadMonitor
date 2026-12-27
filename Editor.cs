@@ -46,14 +46,14 @@ public partial class MonitorForm {
         }
         if(desk){
             var k=Chosen(false,false);var m=Chosen(true,false);
-            Text="星枢 ORBIT 5.2.0 · 键盘与鼠标";
+            Text="星枢 ORBIT 6.0.0 · 键盘与鼠标";
             tray.Text="星枢 ORBIT · 键盘 "+(k==null?"—":k.Level)+"  鼠标 "+(m==null?"—":m.Level)+(focused?"":" · 上次读取");
             tray.Icon=Icon;return;
         }
         tray.Icon=trayIcon??Icon;
         string s=focused?current.Summary:"已暂停  ·  "+(current.OK?"上次 "+current.Stamp.ToString("HH:mm")+" "+current.Battery:"等待刷新");
         tray.Text=TrimText(DeviceName+" · "+s,60);
-        Text="星枢 ORBIT 5.2.0 · "+tray.Text+(focused?" · "+InputInfo:"");
+        Text="星枢 ORBIT 6.0.0 · "+tray.Text+(focused?" · "+InputInfo:"");
     }
     void InitEditor(ContextMenuStrip menu){
         Activated+=delegate{SetFocusState(true);};
@@ -74,7 +74,7 @@ public partial class MonitorForm {
         }
         menu.Items.Add(group);
         menu.Items.Add("配置命名",null,delegate{RestoreWindow();RenameSlots();});
-        menu.Opening+=delegate{editorItem.Enabled=!busy;group.Enabled=CanMap && !busy;};
+        menu.Opening+=delegate{editorItem.Enabled=!busy;group.Enabled=CanMap && !busy && !configLocked;};
     }
     bool CanDiscard(){
         return !Dirty || MessageBox.Show(this,"有未写入的改动，确定放弃吗？","按键映射",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
@@ -88,10 +88,10 @@ public partial class MonitorForm {
     }
     void LeaveEditor(){
         if(busy || !CanDiscard())return;
-        StopStream();editing=false;draft=null;profile=null;hover=0;nextSlot=nextCheck=0;Invalidate();
+        ForgetDraft();StopStream();editing=false;draft=null;profile=null;hover=0;nextSlot=nextCheck=0;Invalidate();
     }
     void ConfirmSave(){
-        if(!Dirty || busy)return;
+        if(Guard() || !Dirty || busy)return;
         StopStream();
         StringBuilder msg=new StringBuilder("下列改动将写入手柄的 PC "+SlotName(profile.Slot)+"，退出程序后仍生效。\r\n\r\n");
         for(int i=0;i<24;i++)if(profile.Keys[i]!=draft[i])msg.AppendLine(Profile.Names[i]+"     "+Profile.Label(profile.Keys[i])+"  →  "+Profile.Label(draft[i]));
@@ -100,11 +100,12 @@ public partial class MonitorForm {
             StartAction(-1,true,false);
     }
     void StartAction(int id,bool save,bool fromTray){
+        if((save || id>=0 || Dirty) && Guard())return;
         if(!CanMap || busy || save && !Dirty || !save && !CanDiscard())return;
         Profile original=save?profile:null;
         byte[] changes=save?(byte[])draft.Clone():null;
         StopStream();busy=true;writing=save;
-        if(!save){profile=null;draft=null;loaded="";}
+        if(!save){ForgetDraft();profile=null;draft=null;loaded="";}
         notice=save?"正在写入并核对，请保持连接…":id>=0?"正在切换到"+SlotName(id)+" 并读取映射…":"正在从手柄读取当前配置…";
         for(int i=0;i<4;i++)traySlots[i].Enabled=false;
         Invalidate();
@@ -116,7 +117,7 @@ public partial class MonitorForm {
                 busy=false;writing=false;
                 for(int i=0;i<4;i++){traySlots[i].Enabled=true;traySlots[i].Checked=result!=null && result.Slot==i;}
                 if(result!=null){
-                    ResetEntry();profile=result;draft=(byte[])profile.Keys.Clone();loaded="";
+                    ForgetDraft();ResetEntry();profile=result;draft=(byte[])profile.Keys.Clone();loaded="";
                     notice=SlotName(profile.Slot)+(save?" 已写入，840 字节回读一致。":id>=0?" 已启用。":" 已读取。")+"  "+(save?"可从备份恢复按键。":"切换配置会立即影响手柄。");
                     if(save||id>=0)Log("手柄"+SlotName(profile.Slot)+(save?" 已写入并核对":" 已启用"));
                 }else{
@@ -128,11 +129,17 @@ public partial class MonitorForm {
             });}catch(InvalidOperationException){}
         });
     }
+    static void StyleButton(Button b,bool primary){
+        b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderSize=primary?0:1;b.FlatAppearance.BorderColor=Art.Ink(Line);
+        b.ForeColor=Art.Ink(primary?Panel:White);b.BackColor=Art.Ink(primary?Blue:Panel);
+        b.FlatAppearance.MouseOverBackColor=Art.Ink(primary?0x4438c6:0xe6e8ff);
+    }
     void NamePreset(){
+        if(Guard())return;
         using(Form f=new Form()){
             f.Text="另存为本地方案";f.FormBorderStyle=FormBorderStyle.FixedDialog;f.MinimizeBox=f.MaximizeBox=false;
             f.StartPosition=FormStartPosition.CenterParent;f.AutoScaleMode=AutoScaleMode.None;
-            f.ClientSize=new Size((int)(390*zoom),(int)(172*zoom));f.BackColor=Art.Ink(Panel);f.ForeColor=Art.Ink(White);
+            f.ClientSize=new Size((int)(390*zoom),(int)(172*zoom));f.BackColor=Art.Ink(Back);f.ForeColor=Art.Ink(White);
             f.Font=new Font("Microsoft YaHei UI",14*zoom,GraphicsUnit.Pixel);
             Label title=new Label(){Text="输入方案名，例如「竞速」或「动作游戏」",AutoSize=true};
             title.Location=new Point((int)(20*zoom),(int)(20*zoom));
@@ -140,6 +147,7 @@ public partial class MonitorForm {
             t.SetBounds((int)(20*zoom),(int)(58*zoom),(int)(350*zoom),(int)(34*zoom));
             Button ok=new Button(){Text="保存到电脑",DialogResult=DialogResult.OK,BackColor=Art.Ink(Blue),ForeColor=Art.Ink(Back),FlatStyle=FlatStyle.Flat};
             Button no=new Button(){Text="取消",DialogResult=DialogResult.Cancel,FlatStyle=FlatStyle.Flat};
+            StyleButton(ok,true);StyleButton(no,false);
             no.SetBounds((int)(152*zoom),(int)(112*zoom),(int)(96*zoom),(int)(38*zoom));
             ok.SetBounds((int)(260*zoom),(int)(112*zoom),(int)(110*zoom),(int)(38*zoom));
             f.Controls.AddRange(new Control[]{title,t,no,ok});f.AcceptButton=ok;f.CancelButton=no;
@@ -158,14 +166,15 @@ public partial class MonitorForm {
         new byte[]{255,255,255,255,255,255,255,255}
     };
     void LoadDraft(string name,byte[] keys){
-        if(profile==null || busy || !CanDiscard())return;
+        if(Guard() || profile==null || busy || !CanDiscard())return;
+        var before=(byte[])draft.Clone();string prior=loaded;
         ResetEntry();
         int locked=0;
         draft=(byte[])profile.Keys.Clone();
         for(int i=0;i<keys.Length;i++){
             if(Profile.Supported(profile.Keys[i]) && Profile.Supported(keys[i]))draft[i]=keys[i];else locked++;
         }
-        loaded=name;
+        loaded=name;DraftEdit(before,prior,"载入方案");
         notice=Dirty?"已载入草稿，点击「写入手柄」后生效。":"可用键位已与手柄一致。";
         if(locked>0)notice+="  已保留特殊映射。";
         Invalidate();
@@ -196,7 +205,7 @@ public partial class MonitorForm {
                 });
             }
         }catch(Exception e){menu.Dispose();MessageBox.Show(this,e.Message);return;}
-        menu.Show(this,new Point((int)(zoom*(backup?300:29)),(int)(zoom*580)),ToolStripDropDownDirection.AboveRight);
+        menu.Show(this,new Point((int)(zoom*(Rail+(backup?300:29))),(int)(zoom*580)),ToolStripDropDownDirection.AboveRight);
     }
     static bool Inside(int x,int y,int left,int top,int w,int h){return x>=left && x<left+w && y>=top && y<top+h;}
     int EditorHit(int x,int y){
@@ -224,6 +233,9 @@ public partial class MonitorForm {
     }
     void EditorClick(int h){
         if(busy)return;
+        if(h!=8 && h!=9 && h!=56 && h!=57 && h!=126 && Guard())return;
+        bool changes=h>=30 && h<=47 || h==125 || h==53;
+        byte[] before=changes && draft!=null?(byte[])draft.Clone():null;string prior=loaded;
         if(h==8)LeaveEditor();
         else if(h==9)StartAction(-1,false,false);
         else if(h==58)RenameSlots();
@@ -245,12 +257,14 @@ public partial class MonitorForm {
         else if(h==52)Library(true);
         else if(h==53){ResetEntry();draft=(byte[])profile.Keys.Clone();loaded="";notice="已撤销本次编辑。";}
         else if(h==54)ConfirmSave();
+        if(changes)DraftEdit(before,prior,h==53?"重置草稿":"按键映射");
         Invalidate();
     }
     void Btn(Art a,int id,string text,int x,int y,int w,int h,bool active=false,bool enabled=true){
+        if(configLocked && (id>=10 && id<14 || id>=30 && id<=54 || id==58 || id==125 || id==206))enabled=false;
         bool over=enabled && !busy && hover==id;
-        a.Box(x,y,w,h,9,!enabled?0x161e29:active?over?0xacc3ff:Blue:over?0x30476a:0x202e44,!enabled?Line:active?Blue:over?0x638bd0:0x334660);
-        a.Text(text,x+w/2,y+h/2,14,!enabled?0x738097:active?Back:over?White:0xd7e4fb,true,1);
+        a.Box(x,y,w,h,9,!enabled?0xe9edf4:active?over?0x4237c6:Blue:over?0xe9eaff:0xffffff,!enabled?Line:active?Blue:over?0x8488ef:0xd8deef);
+        a.Text(text,x+w/2,y+h/2,14,!enabled?0x79849a:active?Back:over?White:0x363d58,true,1);
     }
     bool Pressed(int id){
         return hasInput && (id==12?state.LT>30:id==13?state.RT>30:state.Down(masks[id]));
@@ -272,7 +286,7 @@ public partial class MonitorForm {
         string line=entryMessage!="" && !busy?entryMessage:notice+suffix;
         a.Text(line.Length>56?line.Substring(0,55)+"…":line,30,557,14,busy||Dirty?Orange:Mint);
         Btn(a,50,"载入方案",28,583,122,42);Btn(a,51,"另存方案",160,583,123,42);Btn(a,52,"恢复备份",293,583,120,42);
-        Btn(a,53,"全部撤销",615,583,101,42,false,Dirty);Btn(a,54,writing?"写入中…":"写入手柄",728,583,144,42,true,Dirty && !busy);
+        Btn(a,53,"重置草稿",615,583,101,42,false,Dirty);Btn(a,54,writing?"写入中…":"写入手柄",728,583,144,42,true,Dirty && !busy);
     }
 }
 }

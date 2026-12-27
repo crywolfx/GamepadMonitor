@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -61,19 +61,24 @@ public partial class MonitorForm {
         return s+"…";
     }
     void SetAliases(string[] names,string path){
+        if(Guard())return;
+        var old=aliases;ApplyAliases(names,path);var saved=aliases;
+        if(!old.SequenceEqual(saved))Remember("配置命名",redo=>ApplyAliases(redo?saved:old,path));
+    }
+    void ApplyAliases(string[] names,string path){
         aliases=SlotNames.Save(path,names);
         for(int i=0;i<4;i++)traySlots[i].Text=SlotName(i).Replace("&","&&");
         if(editing)notice="配置名称已保存在本机。";
         Invalidate();
     }
     void RenameSlots(){
-        if(busy)return;
+        if(busy || Guard())return;
         StopStream();
         using(Form f=new Form()){
             f.Text="配置命名";f.FormBorderStyle=FormBorderStyle.FixedDialog;
             f.MinimizeBox=f.MaximizeBox=false;f.ShowInTaskbar=false;f.StartPosition=FormStartPosition.CenterParent;
             f.AutoScaleMode=AutoScaleMode.None;
-            f.ClientSize=new Size((int)(470*zoom),(int)(367*zoom));f.BackColor=Art.Ink(Panel);f.ForeColor=Art.Ink(White);
+            f.ClientSize=new Size((int)(470*zoom),(int)(367*zoom));f.BackColor=Art.Ink(Back);f.ForeColor=Art.Ink(White);
             f.Font=new Font("Microsoft YaHei UI",14*zoom,GraphicsUnit.Pixel);
             var fields=new TextBox[4];
             Action<Control,int,int,int,int> add=(control,x,y,w,h)=>{
@@ -84,12 +89,13 @@ public partial class MonitorForm {
             for(int i=0;i<4;i++){
                 add(new Label{Text="配置 "+(i+1),ForeColor=Art.Ink(Blue)},25,97+i*48,79,28);
                 fields[i]=new TextBox{AccessibleName="配置 "+(i+1),Text=aliases[i],MaxLength=SlotNames.Limit,BorderStyle=BorderStyle.FixedSingle,
-                    BackColor=Art.Ink(Back),ForeColor=Art.Ink(White),Font=new Font("Microsoft YaHei UI",16*zoom,GraphicsUnit.Pixel)};
+                    BackColor=Art.Ink(Panel),ForeColor=Art.Ink(White),Font=new Font("Microsoft YaHei UI",16*zoom,GraphicsUnit.Pixel)};
                 add(fields[i],108,92+i*48,337,33);
             }
             var reset=new Button{Text="恢复默认名",FlatStyle=FlatStyle.Flat};
             var cancel=new Button{Text="取消",FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
             var save=new Button{Text="保存名称",FlatStyle=FlatStyle.Flat,ForeColor=Art.Ink(Back),BackColor=Art.Ink(Blue)};
+            StyleButton(reset,false);StyleButton(cancel,false);StyleButton(save,true);
             add(reset,25,301,115,40);add(cancel,246,301,82,40);add(save,340,301,105,40);
             reset.Click+=delegate{foreach(var t in fields)t.Clear();fields[0].Focus();};
             save.Click+=delegate{

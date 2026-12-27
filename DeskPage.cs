@@ -21,7 +21,7 @@ public partial class MonitorForm {
         menu.Items.Add("键鼠电量与宏",null,delegate{RestoreWindow();ShowDesk(true);});
         toggleMacros=new ToolStripMenuItem("启用键鼠宏",null,delegate{EnableMacros();});
         menu.Items.Add(toggleMacros);
-        menu.Opening+=delegate{toggleMacros.Enabled=macros.Count!=0 && !macroError;};
+        menu.Opening+=delegate{toggleMacros.Enabled=engine.Enabled || !configLocked && macros.Count!=0 && !macroError;};
         engine.Changed=delegate(string msg){
             macroNote=msg;toggleMacros.Text=engine.Enabled?"关闭全部宏":"启用键鼠宏";Invalidate();
         };
@@ -36,12 +36,13 @@ public partial class MonitorForm {
     }
     void EnableMacros(){
         if(engine.Enabled){engine.Disable();return;}
+        if(Guard())return;
         if(macros.Count==0 || macroError){if(!macroError)macroNote="请先新建宏。";Invalidate();return;}
         if(MessageBox.Show(this,"将全局启用 "+macros.Count+" 条宏。所有键盘和鼠标共享触发键，已绑定的键会占用原功能。松开触发键后执行。切换窗口可中止当前序列。\n\n按 Ctrl + Alt + Pause 或从托盘可随时关闭。确认启用？","启用键鼠宏",MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
         try{engine.Enable(Handle,macros);}catch(Exception ex){macroNote=ex.Message;Invalidate();}
     }
     void EditMacro(int index,bool remove){
-        if(macroError || index>=macros.Count)return;
+        if(Guard() || macroError || index>=macros.Count)return;
         if(engine.Enabled)engine.Disable();
         var next=new List<Macro>(macros);
         Macro src=index<0?null:next[index];
@@ -54,7 +55,7 @@ public partial class MonitorForm {
             next.Insert(index,f.Result);
         }
         try{
-            Macro.Save(Macro.FilePath,next);macros=next;macroPage=Math.Max(0,Math.Min(index,macros.Count-1))/4;
+            CommitMacros(next,(remove?"移除宏":src==null?"新建宏":"编辑宏")+" · "+TrimText((remove?src:next[index]).Name,12),Macro.FilePath);macroPage=Math.Max(0,Math.Min(index,macros.Count-1))/4;
             macroNote="已保存到本机 · 点击「启用宏」生效";
         }catch(Exception ex){macroNote="保存失败 · "+TrimText(ex.Message,30);}
         Invalidate();
@@ -92,52 +93,50 @@ public partial class MonitorForm {
         if(cycle){if(mouse)mouseId=device.Path;else keyboardId=device.Path;}
         return device;
     }
-    void Tabs(Art a){
-        a.Box(278,8,345,36,10,0x151e2b);
-        int selected=overview?0:desk?2:1;
-        for(int i=0;i<3;i++){
-            int x=281+i*113,h=i==0?400:i==1?300:301;
-            bool on=i==selected;
-            if(on || hover==h)a.Box(x,11,113,30,8,on?0x23403f:Line);
-            a.Text(i==0?"总览":i==1?"手柄":"键鼠与宏",x+56,26,14,on?Jade:Sub,true,1);
-        }
-        float w=Ease(slide,210)*42;
-        a.Box(337+113*selected-w/2,41,w,2,1,Jade);
-    }
     void DeskButton(Art a,int h,string s,int x,int y,int w,bool primary){
-        a.Box(x,y,w,36,9,primary?(hover==h?0xb1c7ff:Blue):hover==h?0x314566:0x202e43,primary?0:0x34445c);
+        if(configLocked && (h==461 || h==306 || h==305 && !engine.Enabled)){
+            a.Box(x,y,w,36,9,0xe7eaf2);a.Text(s,x+w/2,y+18,14,Muted,true,1);return;
+        }
+        a.Box(x,y,w,36,9,primary?(hover==h?0x4238c9:Blue):hover==h?0xe3e7fc:0xf2f4fc,primary?0:0xd9dfee);
         a.Text(s,x+w/2,y+18,14,primary?Back:White,true,1);
     }
-    void Glyph(Art a,int x,int y,bool mouse){
-        int tint=mouse?Mint:Blue;
-        a.Box(x,y,52,52,15,mouse?0x153532:0x223452);
+    void DeviceSketch(Art a,int x,int y,bool mouse,int accent){
+        var s=a.g.Save();a.g.TranslateTransform(x,y);a.g.RotateTransform(-12);
         if(mouse){
-            a.Box(x+16,y+9,20,33,10,0x153532,tint);a.Stroke(tint,1.4f,x+26,y+10,x+26,y+23);
-            a.Box(x+24,y+15,4,7,2,tint);
-            a.Stroke(tint,1,x+16,y+24,x+36,y+24);
+            a.Box(-26,-38,55,82,26,0xb8ded7);
+            a.Box(-27,-41,54,80,26,0xf9fffe,0x6eaba2);
+            a.Stroke(0x94beb8,1,0,-40,0,-5);
+            a.Box(-5,-31,10,21,5,0xd2ede8);a.Box(-3,-29,6,15,3,accent);
+            a.Stroke(0x83bdb3,1,-26,-8,-9,-4,9,-4,26,-8);
+            a.Box(-29,-7,3,12,1,accent);a.Box(-29,8,3,10,1,accent);
+            a.g.DrawEllipse(System.Drawing.Pens.LightSeaGreen,-7,13,14,9);
+            a.Dot(0,17,2,accent);
         }else{
-            a.Box(x+8,y+15,36,23,5,0x223452,tint);
-            for(int j=0;j<2;j++)for(int i=0;i<5;i++)a.Box(x+12+i*6,y+19+j*5,4,3,1,tint);
-            a.Box(x+18,y+30,16,3,1,tint);
+            a.Box(-63,-26,126,60,8,0xc5c9ed);a.Box(-64,-30,128,60,8,0xfafaff,0x9a9fde);
+            for(int r=0;r<5;r++)for(int i=0;i<11;i++){
+                if(r==4 && i>=4 && i<8 || r==0 && i==10)continue;
+                int kx=(int)Math.Round(-58+i*10.7f);
+                int ky=-24+r*10;
+                int w=r==4 && i==3?51:9;
+                a.Box(kx,ky,w,8,2,r==0 && i==0 || r==3 && i==10?accent:r==4 && i==3?0xb8bdf5:0xdce0f8);
+            }
+            a.Dot(53,-20,4.5f,accent);a.Dot(53,-20,2,Panel);
         }
+        a.g.Restore(s);
     }
     void DeskCard(Art a,bool mouse,int x){
         var d=Chosen(mouse,false);int count=gear.Count(v=>v.Mouse==mouse);
         int col=mouse?Mint:Blue;
-        a.Box(x,132,414,176,16,Panel,Line);
-        Glyph(a,x+20,151,mouse);
-        string label=d==null?(mouse?"鼠标":"键盘"):d.Name;
-        using(Font f=new Font("Microsoft YaHei UI",17,FontStyle.Bold,GraphicsUnit.Pixel)){
-            while(label.Length>1 && a.g.MeasureString(label,f).Width>(count>1?219:288))label=label.Substring(0,label.Length-1);
-            if(d!=null && label!=d.Name)label+="…";
-        }
-        a.Text(label,x+86,164,17,White,true);
-        a.Text(d==null?(scanning?"正在识别…":"未发现设备"):d.Link+"   ·   "+d.Status,x+86,190,13,Sub);
-        if(count>1)a.Text("切换 ›",x+392,164,14,Blue,true,2);
-        a.Num(d==null?"—":d.Level,x+21,240,34,White,true);
-        a.Text(d==null?"":d.Source,x+392,245,13,Sub,false,2);
-        a.Box(x+22,275,370,8,4,0x2a384d);
-        if(d!=null && d.Percent>0)a.Box(x+22,275,370*d.Percent/100f,8,4,d.Percent<=20?Orange:col);
+        int surface=mouse?0xe2f6f3:0xeaeaff;
+        a.Box(x,132,414,176,18,surface,mouse?0xc6e9e2:0xd8dafa);
+        a.Text(FitDesk(a,d==null?(mouse?"鼠标":"键盘"):d.Name,count>1?258:350,18),x+21,162,18,White,true);
+        a.Text(d==null?(scanning?"正在识别…":"未发现设备"):d.Link+"   ·   "+d.Status,x+22,190,13,Sub);
+        if(count>1)a.Text("切换 ›",x+392,161,14,Blue,true,2);
+        DeviceSketch(a,x+322,222,mouse,col);
+        a.Num(d==null?"—":d.Level,x+20,238,34,White,true);
+        a.Text(FitDesk(a,d==null?"":d.Source,mouse?151:106,12),x+(mouse?281:240),244,12,Sub,false,2);
+        a.Box(x+22,276,370,7,4,mouse?0xc7e6df:0xd5d7f6);
+        if(d!=null && d.Percent>0)a.Box(x+22,276,370*d.Percent/100f,7,4,d.Percent<=20?Orange:col);
     }
     static string FitDesk(Art a,string text,int max,int size){
         using(var font=new Font("Microsoft YaHei UI",size,FontStyle.Bold,GraphicsUnit.Pixel)){
@@ -152,11 +151,11 @@ public partial class MonitorForm {
         }
     }
     void DesktopPage(Art a){
-        a.Text("键鼠电量",28,92,23,White,true);
+        a.Text("键鼠与宏",28,92,23,White,true);
         a.Text(scanning?"正在读取设备…":!focused?"已暂停":deskStamp+"    ·    前台每分钟刷新",158,95,13,Sub);
         DeskButton(a,302,scanning?"读取中":"刷新电量",754,75,118,false);
         DeskCard(a,false,28);DeskCard(a,true,458);
-        a.Text("键鼠宏",28,351,21,White,true);
+        a.Text("我的宏",28,351,21,White,true);
         a.Dot(126,352,4,engine.Enabled?Mint:Muted);
         a.Text(engine.Enabled?"运行中":"已关闭",139,352,14,engine.Enabled?Mint:Sub,true);
         a.Text("全部键盘与鼠标共享",219,352,13,Muted);
@@ -171,13 +170,13 @@ public partial class MonitorForm {
         for(int i=0;i<4 && macroPage*4+i<macros.Count;i++){
             Macro m=macros[macroPage*4+i];int y=411+i*48;
             if(i>0)a.Stroke(Line,1,46,y-24,853,y-24);
-            a.Box(46,y-14,184,28,7,0x233452);a.Text(FitDesk(a,Macro.KeyName(m.Trigger),166,13),138,y,13,Blue,true,1);
+            a.Box(46,y-14,184,28,7,0xe7ebff);a.Text(FitDesk(a,Macro.KeyName(m.Trigger),166,13),138,y,13,Blue,true,1);
             a.Text(TrimText(m.Name,12),249,y,14,White,true);
             a.Text(FitDesk(a,m.Summary,221,13),433,y,13,Sub);
             a.Text(m.Steps.Count+" 步  × "+m.Repeat,734,y,13,Muted,false,2);
-            a.Text("编辑",770,y,14,Blue,true,1);a.Text("移除",830,y,14,hover==321+i*2?Red:Sub,false,1);
+            a.Text("编辑",770,y,14,configLocked?Muted:Blue,true,1);a.Text("移除",830,y,14,configLocked?Muted:hover==321+i*2?Red:Sub,false,1);
         }
-        a.Text(TrimText(macroNote,46),30,612,13,macroError?Orange:Sub);
+        a.Text(TrimText(configLocked?"配置已锁定 · 已启用的宏可随时停用":macroNote,46),30,612,13,macroError?Orange:Sub);
         if(macros.Count>4){
             a.Text("‹ 上页",680,612,14,Blue,true);a.Num((macroPage+1)+" / "+((macros.Count+3)/4),777,612,14,White,true,1);a.Text("下页 ›",868,612,14,Blue,true,2);
         }

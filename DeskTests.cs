@@ -60,7 +60,7 @@ public partial class MonitorForm {
             runner.Start(items[0],target);runner.Disable();runner.Advance();Expect(calls.Count==4,"manual stop");
             using(var w=new MonitorForm(null)){
                 w.desk=true;w.focused=true;w.gear.Add(k);w.gear.Add(mouse);w.macros=copy;w.deskStamp="14:32:08 更新";
-                Expect(!w.engine.Enabled && w.Chosen(true,false)==mouse && w.Chosen(false,false)==k && w.Hit(530,26)==301 && w.Hit(812,351)==306 && w.Hit(765,411)==320,"disabled by default and hit testing");
+                Expect(!w.engine.Enabled && w.Chosen(true,false)==mouse && w.Chosen(false,false)==k && w.Hit(74-Rail,260)==301 && w.Hit(812,351)==306 && w.Hit(765,411)==320,"disabled by default and hit testing");
                 using(var b=new Bitmap(W,H)){using(var g=Graphics.FromImage(b))w.Render(g,1);b.Save("desk.png",System.Drawing.Imaging.ImageFormat.Png);}
                 w.SetFocusState(false);w.RefreshDesk(true);Expect(!w.scanning,"no background polling");
                 using(var editor=new MacroEditor(items[0],items.Skip(1).ToList())){

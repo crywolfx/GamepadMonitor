@@ -42,18 +42,18 @@ public partial class MonitorForm {
             if(!tiles.TryGetValue(key,out b)){
                 b=new Bitmap((int)Math.Ceiling(826*zoom),(int)Math.Ceiling(56*zoom),PixelFormat.Format32bppPArgb);
                 using(var g=Graphics.FromImage(b)){
-                    g.Clear(Art.Ink(0x121a27));g.ScaleTransform(zoom,zoom);g.TranslateTransform(-31,0);
+                    g.Clear(Art.Ink(Panel));g.ScaleTransform(zoom,zoom);g.TranslateTransform(-31,0);
                     DrawRow(new Art(g),row,index,28,hot);
                 }
                 tiles.Add(key,b);
             }
             var saved=a.g.Save();a.g.ResetTransform();a.g.CompositingMode=CompositingMode.SourceCopy;
-            a.g.DrawImageUnscaled(b,(int)Math.Round(31*zoom),(int)Math.Round((top+shift)*zoom));a.g.Restore(saved);
+            a.g.DrawImageUnscaled(b,(int)Math.Round((Rail+31)*zoom),(int)Math.Round((top+shift)*zoom));a.g.Restore(saved);
         }
         a.g.Restore(state);
         if(MaximumScroll>0){
-            a.Box(858,199,6,380,3,0x202d40);
-            a.Box(858,ThumbTop,6,ThumbHeight,3,dragMode==1 || hover==453?Jade:0x50637c);
+            a.Box(858,199,6,380,3,0xeff1f8);
+            a.Box(858,ThumbTop,6,ThumbHeight,3,dragMode==1 || hover==453?Jade:0xb9c2d5);
         }
         string range=visibleItems.Count==0?"0 项":(FirstRow+1)+" – "+Math.Min(visibleItems.Count,(scrollY+391)/56+1)+"   /   "+visibleItems.Count;
         a.Num(range,857,615,14,Sub,true,2);
@@ -62,6 +62,7 @@ public partial class MonitorForm {
         if(h==453 && MaximumScroll>0){
             dragMode=1;thumbGrab=y>=ThumbTop && y<=ThumbTop+ThumbHeight?y-ThumbTop:ThumbHeight/2;
         }else if((h==495 || h==496) && SelectedRow!=null && !controlBusy){
+            if(Guard())return true;
             dragMode=h-493;dragId=openId;dragTarget=SliderTarget(SelectedRow,dragMode-2);
         }else return false;
         controlEpoch++;Invalidate();Capture=true;UpdateDrag(x,y);return true;
@@ -78,7 +79,7 @@ public partial class MonitorForm {
         return true;
     }
     bool DragValid(Item row,int channel){
-        return row!=null && row.Id==dragId && !controlBusy && !managing && channel<ControlCount(row) &&
+        return !configLocked && row!=null && row.Id==dragId && !controlBusy && !managing && channel<ControlCount(row) &&
                SliderTarget(row,channel)==dragTarget && ReadValue(row,channel)>=0;
     }
     void CancelDrag(){
@@ -90,7 +91,7 @@ public partial class MonitorForm {
     }
     protected override void OnMouseUp(MouseEventArgs e){
         if(dragMode!=0 && e.Button==MouseButtons.Left){
-            UpdateDrag((int)(e.X/zoom),(int)(e.Y/zoom));
+            UpdateDrag((int)(e.X/zoom)-Rail,(int)(e.Y/zoom));
             var row=SelectedRow;int channel=dragMode-2;
             bool commit=channel>=0 && DragValid(row,channel);
             int value=dragValue;CancelDrag();

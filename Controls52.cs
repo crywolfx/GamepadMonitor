@@ -30,18 +30,7 @@ public partial class MonitorForm {
     int ReadValue(Item r,int ch){return HasSpeed(r)||HasBrightness(r)?ch==0?settingValue:secondaryValue:r.Endpoints[ch].Volume;}
     void SetValue(Item row,int ch,int value){
         if(controlBusy || row.Error!=0 || ch>=ControlCount(row) || ReadValue(row,ch)<0 || value<Minimum(row,ch) || value>Maximum(row,ch))return;
-        if(HasSpeed(row) || HasBrightness(row)){
-            Schedule(row,delegate{
-                int actual=HasBrightness(row)?DeviceControls.Brightness(row.Id,0,value):
-                    ch==0?DeviceControls.Speed(row.Kind=="鼠标",0,value):DeviceControls.Secondary(row.Kind=="鼠标",value);
-                ReturnUI(delegate{if(openId==row.Id){if(ch==0)settingValue=actual;else secondaryValue=actual;}});
-                if(actual<0)return "无法确认亮度，请检查显示器 DDC/CI。";
-                return HasBrightness(row)?"已读取显示器亮度 · "+actual+"%":"Windows 已应用到所有"+row.Kind+"。";
-            },false);
-        }else{
-            string endpoint=row.Endpoints[ch].Id;
-            Schedule(row,()=>AudioInfo.Adjust(endpoint,1000,false,value),true);
-        }
+        Tune(row,ch,value,false);
     }
     static string ValueLabel(Item r,int i,int v){
         if(v<0)return r.Kind=="鼠标" && i==1?"整页":"—";
@@ -57,17 +46,17 @@ public partial class MonitorForm {
             Node ep=input || display?null:r.Endpoints[i];
             bool dragging=dragMode==2+i;
             int value=dragging?dragValue:ReadValue(r,i),lo=Minimum(r,i),hi=Maximum(r,i);
-            bool disabled=value<0 || controlBusy;
+            bool disabled=value<0 || controlBusy || configLocked;
             string name=display?"屏幕亮度":r.Kind=="键盘"?i==0?"重复速度":"重复延迟":r.Kind=="鼠标"?i==0?"指针速度":"滚轮步长":(ep.Default?"默认":"")+ep.Role;
-            int hue=display?Orange:input?Blue:i==1?0xc1acff:Jade;
+            int hue=display?Orange:input?Blue:i==1?0x8251d6:Jade;
             a.Text(name,474,y+13,14,White,true);
             a.Num(ValueLabel(r,i,value),639,y+13,14,disabled?Muted:hue,true,2);
             foreach(int k in new[]{0,1}){
-                int x=655+50*k;a.Box(x,y,42,26,7,hover==h+k?0x334960:0x223149);
+                int x=655+50*k;a.Box(x,y,42,26,7,hover==h+k?0xe0e3fd:0xeff1fa);
                 a.Text(k==0?"−":"＋",x+21,y+13,14,disabled?Muted:White,true,1);
             }
             float pos=248*Math.Min(1,Math.Max(0,(value-lo)/(float)(hi-lo)));
-            a.Box(481,y+38,248,6,3,0x334258);
+            a.Box(481,y+38,248,6,3,0xe6e9f4);
             if(value>=0){
                 a.Box(481,y+38,pos,6,3,hue);
                 a.Dot(481+pos,y+41,dragging || hover==495+i?8:6,hue,Back,1);

@@ -54,8 +54,8 @@ public partial class MonitorForm {
             path.AddBezier(328,77,318,44,307,29,276,29);
             path.AddBezier(276,29,234,29,225,35,180,35);
             path.CloseFigure();
-            using(var brush=new LinearGradientBrush(new Point(0,27),new Point(0,214),Art.Ink(back?0x374964:0x405676),Art.Ink(0x1a263a)))g.FillPath(brush,path);
-            using(Pen pen=new Pen(Art.Ink(0x647d9f),1.5f))g.DrawPath(pen,path);
+            using(var brush=new LinearGradientBrush(new Point(0,27),new Point(0,214),Art.Ink(back?0x494e79:0x606590),Art.Ink(0x242845)))g.FillPath(brush,path);
+            using(Pen pen=new Pen(Art.Ink(0x383d66),1.5f))g.DrawPath(pen,path);
         }
         for(int i=0;i<2;i++){
             GraphicsState side=g.Save();
@@ -97,8 +97,8 @@ public partial class MonitorForm {
         int id=z.id,k=Profile.Source(id),x=z.x,y=z.y;
         bool held=(downMask&(1<<id))!=0,chosen=pending==k || pending<0 && lastSource==k;
         bool target=pending<0 && lastTarget==id,over=hover==100+id;
-        int face=held?Mint:chosen?Blue:target?0x335686:over?0x465e81:0x142035;
-        int ink=held || chosen?Back:White;
+        int face=held?Mint:chosen?Blue:target?0x435191:over?0x465e81:0x142035;
+        int ink=held || chosen?Panel:0xe9edff;
         int border=held?0xaeffed:chosen?0xccdaff:target||over?Blue:0x687f9f;
         string title=Profile.Names[k];
         if(id>=14 && id<=15){
@@ -111,7 +111,7 @@ public partial class MonitorForm {
             if(held || chosen || target || over)a.Box(-10,-9,20,18,4,face,border);
             a.Stroke(ink,2,-4,2,0,-2,4,2);a.g.Restore(saved);
         }else if(id==4||id==5||id==7||id==8||id==16||id==17){
-            int color=id==4?0x80e6b7:id==5?0xff939e:id==7?0x91c6ff:id==8?0xffda84:White;
+            int color=id==4?0x80e6b7:id==5?0xff939e:id==7?0x91c6ff:id==8?0xffda84:0xf4f5ff;
             a.Dot(x,y,z.w/2,face,border,held?2:1.3f);
             a.Num(title,x,y,14,chosen||held?Back:color,true,1);
         }else{
@@ -136,7 +136,7 @@ public partial class MonitorForm {
         for(int i=0;i<Math.Min(4,keys.Count);i++){
             int k=keys[i],x=28+141*i;
             bool dirty=draft[k]!=profile.Keys[k];
-            a.Box(x,485,133,37,9,dirty?0x382e25:0x1a2538,dirty?0x634a35:Line);
+            a.Box(x,485,133,37,9,dirty?0xfff0db:0xe9edff,dirty?0xffd5a5:Line);
             a.Text(Profile.Names[k]+"  →  "+Profile.Label(draft[k]),x+66,503,13,dirty?Orange:Blue,true,1);
         }
         if(keys.Count>4)a.Text("+"+(keys.Count-4),600,504,13,Sub);

@@ -32,7 +32,7 @@ public partial class MonitorForm {
         menu.Items.Add("手柄监测",null,delegate{RestoreWindow();ShowDesk(false);});
         query=new TextBox{Visible=false,BorderStyle=BorderStyle.None,MaxLength=60,AccessibleName="搜索设备",
             ForeColor=Art.Ink(White),BackColor=Art.Ink(Panel),Font=new Font("Microsoft YaHei UI",14*zoom,GraphicsUnit.Pixel)};
-        query.SetBounds((int)(557*zoom),(int)(82*zoom),(int)(144*zoom),(int)(24*zoom));
+        query.SetBounds((int)((Rail+557)*zoom),(int)(82*zoom),(int)(144*zoom),(int)(24*zoom));
         query.TextChanged+=delegate{ScrollTo(0,false);FilterItems();};
         query.GotFocus+=delegate{Invalidate();};query.LostFocus+=delegate{Invalidate();};
         Controls.Add(query);query.HandleCreated+=delegate{SetCue(query.Handle,0x1501,IntPtr.Zero,"搜索设备   Ctrl+F");};
@@ -71,15 +71,22 @@ public partial class MonitorForm {
         FilterItems();if(overview)UpdateTitle();
     }
     void FlipPin(Item item){
-        var next=new HashSet<string>(pins);
+        if(Guard())return;
+        var before=pins;var next=new HashSet<string>(pins);
         string id=Item.Fingerprint(item.Id);
         if(!next.Remove(id))next.Add(id);
+        try{
+            SavePins(next);
+            Remember((next.Contains(id)?"置顶 · ":"取消置顶 · ")+TrimText(item.Name,12),r=>SavePins(r?next:before));
+        }catch{Say("置顶保存失败，请检查目录权限");}
+    }
+    void SavePins(HashSet<string> next){
         string tmp=pinsFile+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
             File.WriteAllLines(tmp,next.ToArray());
             if(File.Exists(pinsFile))File.Replace(tmp,pinsFile,null);else File.Move(tmp,pinsFile);
             pins=next;message="";
-        }catch{message="置顶保存失败，请检查程序目录权限。";}
+        }
         finally{try{if(File.Exists(tmp))File.Delete(tmp);}catch{}}
         ClosePanel();ScrollTo(0,false);Rebuild();
     }

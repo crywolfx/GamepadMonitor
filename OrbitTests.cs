@@ -26,7 +26,7 @@ public partial class MonitorForm {
             a[5]=2;Require(Device.DeltaValue(a,8)<0,"unknown charge state");
             using(var w=new MonitorForm(null)){
                 w.pinsFile=file;w.motion=false;w.focused=true;w.HomeTab();
-                Require(w.overview && !w.desk && w.Hit(329,22)==400,"opens on overview");
+                Require(w.overview && !w.desk && w.Hit(78-Rail,118)==400,"opens on overview");
                 const string audio=@"USB\VID_0B05&PID_1AFA\TEST",kb=@"USB\VID_36B0&PID_3002\TEST",mouse=@"USB\VID_046D&PID_C539\TEST";
                 w.nodes.Add(new Node{Root=audio,Id=audio,Name="Demo headset",Class="USB",Link="USB"});
                 w.nodes.Add(new Node{Root=audio,Id="ep1",Name="耳机 (ROG Delta II)",Class="AudioEndpoint",Role="输出",Audio="45%",Volume=45,Link="USB"});
