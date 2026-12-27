@@ -216,7 +216,7 @@ public partial class MonitorForm {
         }
     }
     protected override void OnMouseWheel(MouseEventArgs e){
-        base.OnMouseWheel(e);if(overview && e.Delta!=0 && openId=="" && dragMode==0)ScrollTo(scrollGoal-e.Delta*84.0/120,true);
+        base.OnMouseWheel(e);if(localMap){ScrollRules(e.Delta);return;}if(overview && e.Delta!=0 && openId=="" && dragMode==0)ScrollTo(scrollGoal-e.Delta*84.0/120,true);
     }
     void OverviewKey(KeyEventArgs e){
         if(e.Control && e.KeyCode==Keys.F){ClosePanel();query.Focus();query.SelectAll();}

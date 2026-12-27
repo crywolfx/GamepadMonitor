@@ -29,7 +29,7 @@ public partial class MonitorForm {
     }
     void SetFocusState(bool active){
         if(focused==active)return;
-        focused=active;levelStart=-1;if(active && overview)inventoryDue=deltaDue=deskNext=padsDue=0;if(active && desk)deskNext=0;
+        focused=active;levelStart=-1;if(!active)localNeutral=false;if(active && overview)inventoryDue=deltaDue=deskNext=padsDue=0;if(active && desk)deskNext=0;
         if(active && overview && !controlBusy && !managing && SelectedRow!=null &&
            (HasBrightness(SelectedRow) || HasSpeed(SelectedRow)))StartPanel(SelectedRow);
         if(!active){CancelDrag();StopStream();hub.Quit();reopen=true;state=new Pad();hasInput=false;slot=-1;}
@@ -46,14 +46,14 @@ public partial class MonitorForm {
         }
         if(desk){
             var k=Chosen(false,false);var m=Chosen(true,false);
-            Text="星枢 ORBIT 6.0.0 · 键盘与鼠标";
+            Text="星枢 ORBIT 6.1.0 · 键盘与鼠标";
             tray.Text="星枢 ORBIT · 键盘 "+(k==null?"—":k.Level)+"  鼠标 "+(m==null?"—":m.Level)+(focused?"":" · 上次读取");
             tray.Icon=Icon;return;
         }
         tray.Icon=trayIcon??Icon;
         string s=focused?current.Summary:"已暂停  ·  "+(current.OK?"上次 "+current.Stamp.ToString("HH:mm")+" "+current.Battery:"等待刷新");
         tray.Text=TrimText(DeviceName+" · "+s,60);
-        Text="星枢 ORBIT 6.0.0 · "+tray.Text+(focused?" · "+InputInfo:"");
+        Text="星枢 ORBIT 6.1.0 · "+tray.Text+(focused?" · "+InputInfo:"");
     }
     void InitEditor(ContextMenuStrip menu){
         Activated+=delegate{SetFocusState(true);};
@@ -65,8 +65,8 @@ public partial class MonitorForm {
             if(!CanDiscard()){e.Cancel=true;return;}
             StopStream(); if(streamRunning){e.Cancel=true;closeAfterStream=true;profile=null;draft=null;}
         };
-        var editorItem=menu.Items.Add("飞智按键映射",null,delegate{RestoreWindow();OpenEditor();});
-        var group=new ToolStripMenuItem("切换手柄配置");
+        var editorItem=menu.Items.Add("手柄按键映射",null,delegate{RestoreWindow();OpenEditor();});
+        var group=new ToolStripMenuItem("切换板载配置");
         for(int i=0;i<4;i++){
             int id=i;
             traySlots[i]=new ToolStripMenuItem(SlotName(i).Replace("&","&&"),null,delegate{if(Dirty)RestoreWindow();StartAction(id,false,true);});
@@ -74,7 +74,7 @@ public partial class MonitorForm {
         }
         menu.Items.Add(group);
         menu.Items.Add("配置命名",null,delegate{RestoreWindow();RenameSlots();});
-        menu.Opening+=delegate{editorItem.Enabled=!busy;group.Enabled=CanMap && !busy && !configLocked;};
+        menu.Opening+=delegate{editorItem.Enabled=!busy;group.Enabled=CanMap && padOutput==null && !localMap && !busy && !configLocked;};
     }
     bool CanDiscard(){
         return !Dirty || MessageBox.Show(this,"有未写入的改动，确定放弃吗？","按键映射",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
@@ -82,13 +82,15 @@ public partial class MonitorForm {
     void OpenEditor(){
         if(desk || overview){ShowDesk(false);if(focused)ScanPads();}
         if(busy || editing)return;
+        if(padOutput!=null && active!=null){EnterLocal();return;}
+        if(!CanMap && active!=null && (!active.VendorPort || current.OK || mapInfo)){EnterLocal();return;}
         if(!CanMap){mapInfo=picker=true;pickerPage=0;nextSlot=nextCheck=0;details=false;Invalidate();return;}
         mapInfo=false;
         autoMode=true;editing=true;details=picker=false;selected=0;hover=0;StartAction(-1,false,false);
     }
     void LeaveEditor(){
         if(busy || !CanDiscard())return;
-        ForgetDraft();StopStream();editing=false;draft=null;profile=null;hover=0;nextSlot=nextCheck=0;Invalidate();
+        localMap=false;localSource=-1;ForgetDraft();StopStream();editing=false;draft=null;profile=null;hover=0;nextSlot=nextCheck=0;Invalidate();
     }
     void ConfirmSave(){
         if(Guard() || !Dirty || busy)return;
@@ -101,7 +103,7 @@ public partial class MonitorForm {
     }
     void StartAction(int id,bool save,bool fromTray){
         if((save || id>=0 || Dirty) && Guard())return;
-        if(!CanMap || busy || save && !Dirty || !save && !CanDiscard())return;
+        if(padOutput!=null || localMap || !CanMap || busy || save && !Dirty || !save && !CanDiscard())return;
         Profile original=save?profile:null;
         byte[] changes=save?(byte[])draft.Clone():null;
         StopStream();busy=true;writing=save;
@@ -124,7 +126,7 @@ public partial class MonitorForm {
                     notice=save?"未确认保存，请检查提示后重新读取。":(id>=0?"切换未确认，请重新读取。":"读取失败。")+"  "+error.Split('\r','\n')[0];
                     if(save)MessageBox.Show(this,error,"无法确认写入",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 }
-                if(fromTray)tray.ShowBalloonTip(3000,"飞智手柄监测",notice,result==null?ToolTipIcon.Warning:ToolTipIcon.Info);
+                if(fromTray)tray.ShowBalloonTip(3000,"手柄监测",notice,result==null?ToolTipIcon.Warning:ToolTipIcon.Info);
                 nextCheck=0;Invalidate();
             });}catch(InvalidOperationException){}
         });
@@ -209,6 +211,7 @@ public partial class MonitorForm {
     }
     static bool Inside(int x,int y,int left,int top,int w,int h){return x>=left && x<left+w && y>=top && y<top+h;}
     int EditorHit(int x,int y){
+        if(Inside(x,y,425,583,116,42))return 590;
         if(busy)return 0;
         if(Inside(x,y,27,70,120,46))return 8;
         if(Inside(x,y,748,70,125,46))return 9;
@@ -236,6 +239,7 @@ public partial class MonitorForm {
         if(h!=8 && h!=9 && h!=56 && h!=57 && h!=126 && Guard())return;
         bool changes=h>=30 && h<=47 || h==125 || h==53;
         byte[] before=changes && draft!=null?(byte[])draft.Clone():null;string prior=loaded;
+        if(h==590){LeaveEditor();if(!editing)EnterLocal();return;}
         if(h==8)LeaveEditor();
         else if(h==9)StartAction(-1,false,false);
         else if(h==58)RenameSlots();
@@ -275,6 +279,7 @@ public partial class MonitorForm {
         for(int i=0;i<4;i++)Btn(a,10+i,SlotLabel(a,i),154+i*118,73,110,40,profile!=null && profile.Slot==i);
         Btn(a,9,"重新读取",748,73,124,40);
         if(profile==null){
+            Btn(a,590,"本机映射",425,583,116,42,false,!busy);
             a.Box(28,140,844,395,16,Panel,Line);
             a.Text(busy?"正在连接手柄":"暂时无法编辑",450,288,23,White,true,1);
             a.Text(notice,450,340,15,busy?Blue:Orange,false,1);
@@ -285,6 +290,7 @@ public partial class MonitorForm {
         string suffix=loaded==""?"":("   /   "+(loaded.Length>17?loaded.Substring(0,17)+"…":loaded));
         string line=entryMessage!="" && !busy?entryMessage:notice+suffix;
         a.Text(line.Length>56?line.Substring(0,55)+"…":line,30,557,14,busy||Dirty?Orange:Mint);
+        Btn(a,590,"本机映射",425,583,116,42);
         Btn(a,50,"载入方案",28,583,122,42);Btn(a,51,"另存方案",160,583,123,42);Btn(a,52,"恢复备份",293,583,120,42);
         Btn(a,53,"重置草稿",615,583,101,42,false,Dirty);Btn(a,54,writing?"写入中…":"写入手柄",728,583,144,42,true,Dirty && !busy);
     }

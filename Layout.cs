@@ -13,7 +13,7 @@ public partial class MonitorForm {
     void Render(Graphics gr,float scale){
         gr.Clear(Art.Ink(Back));gr.ScaleTransform(scale,scale);Art a=new Art(gr);
         Workspace(a);
-        if(overview)OverviewPage(a);else if(desk)DesktopPage(a);else if(editing)Editor(a);else if(picker)Picker(a);else if(details)Records(a);else Home(a);
+        if(overview)OverviewPage(a);else if(desk)DesktopPage(a);else if(localMap)LocalEditor(a);else if(editing)Editor(a);else if(picker)Picker(a);else if(details)Records(a);else Home(a);
     }
     void Home(Art a){
         Head(a);

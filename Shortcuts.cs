@@ -128,7 +128,7 @@ internal sealed class MacroEngine {
         for(int i=mods.Length-1;i>=0;i--)a.Add(new Input{type=1,vk=mods[i].vk,keyFlags=2});
         return a.ToArray();
     }
-    static bool Outside(IntPtr hwnd){
+    internal static bool Outside(IntPtr hwnd){
         uint pid;return hwnd!=IntPtr.Zero && GetWindowThreadProcessId(hwnd,out pid)!=0 && pid!=GetCurrentProcessId();
     }
     IntPtr MouseHandler(int n,IntPtr w,IntPtr l){

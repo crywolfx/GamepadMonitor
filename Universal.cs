@@ -26,7 +26,7 @@ public static partial class Device {
                 try{if(Caps(1,i,0,c)!=0)continue;}catch(EntryPointNotFoundException){}
                 int vid=BitConverter.ToUInt16(c,20),pid=BitConverter.ToUInt16(c,22);
                 var d=new Controller{Slot=i,Name="XInput 手柄 "+(i+1),Standard=true,Vendor=vid,Product=pid,Key="x"+i};
-                if(d.Vader)d.Name="黑武士 5 Pro";
+                if(d.Vader)d.Name="飞智游戏手柄";
                 list.Add(d);
             }
         }catch(DllNotFoundException){}
@@ -123,6 +123,7 @@ internal static class SDL {
     }
 }
 internal sealed class Hub {
+    internal static bool Background;
     internal bool Enabled;
     internal string Error="";
     internal IntPtr joystick,gamepad;
@@ -142,7 +143,7 @@ internal sealed class Hub {
             if(!EmbeddedSDL.Ready()){Error="SDL3.dll 校验失败";return;}
             SDL.SDL_SetHint("SDL_JOYSTICK_HIDAPI_FLYDIGI","0");
             SDL.SDL_SetHint("SDL_JOYSTICK_ENHANCED_REPORTS","auto");
-            SDL.SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS","0");
+            SDL.SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS",Background?"1":"0");
             SDL.SDL_SetHint("SDL_JOYSTICK_ASYNC","0");
             Enabled=SDL.SDL_InitSubSystem(0x2000)!=0;
             if(!Enabled)Error=SDL.Str(SDL.SDL_GetError());
@@ -166,7 +167,7 @@ internal sealed class Hub {
                     var c=new Controller{Id=id,Key="s"+id,Name=SDL.Str(SDL.SDL_GetJoystickNameForID(id)),Path=SDL.Str(SDL.SDL_GetJoystickPathForID(id)),
                         Vendor=SDL.SDL_GetJoystickVendorForID(id),Product=SDL.SDL_GetJoystickProductForID(id),Standard=standard,Virtual=SDL.SDL_IsJoystickVirtual(id)!=0};
                     if(c.Name=="")c.Name="游戏控制器 "+(i+1);
-                    if(c.Vader)c.Name="黑武士 5 Pro";
+                    if(c.Vader)c.Name="飞智游戏手柄";
                     int ignore;c.Transport=Bus.Inspect(c.Path,out ignore);
                     list.Add(c);
                 }
@@ -185,7 +186,7 @@ internal sealed class Hub {
             else if(match.Length==0 && (c.Vader || list.Count==0 || list.All(a=>a.Virtual) || !sdlEnabled || list.Count<x.Count))list.Add(c);
         }
         if(vendor && x.Count(a=>a.Vader)<=1 && list.Count(a=>a.Vader)==1)list.First(a=>a.Vader).VendorPort=true;
-        if(vendor && !list.Any(a=>a.Vader))list.Add(new Controller{Name="黑武士 5 Pro",Key="vader",Vendor=0x37d7,Product=0x2401,VendorPort=true,Standard=true});
+        if(vendor && !list.Any(a=>a.Vader))list.Add(new Controller{Name="飞智游戏手柄",Key="vader",Vendor=0x37d7,Product=0x2401,VendorPort=true,Standard=true});
         return list.OrderBy(a=>a.VendorPort && (a.Slot>=0||a.Id!=0)?0:a.Id!=0||a.Slot>=0?1:2).ToList();
     }
     internal void Open(Controller c){

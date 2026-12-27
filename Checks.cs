@@ -91,6 +91,16 @@ public partial class MonitorForm{
         SDL_SetJoystickVirtualButton(j,19,1);SDL_SetJoystickVirtualAxis(j,3,-11032);SDL_SetJoystickVirtualHat(j,0,3);hub.Pump();
         hasInput=hub.Read(active,out p);Receive(hub.Sample(active,hasInput));Shot("raw");
         Assert(!active.Standard && hasInput && (hub.Buttons&(1UL<<19))!=0 && hub.Hat==3 && hub.Axes[3]==-11032,"raw button #20, hat and axis");
+        OpenEditor();Assert(localMap && !CanMap,"raw controller opens local editor");
+        localPath=Path.Combine(OrbitSwap.Dir,Guid.NewGuid().ToString("N")+".tsv");
+        try{
+            padMap=new PadMap();
+            SDL_SetJoystickVirtualButton(j,19,0);SDL_SetJoystickVirtualHat(j,0,0);LocalTick();
+            SDL_SetJoystickVirtualButton(j,19,1);LocalTick();Assert(localSource==51,"raw source capture");
+            LocalKey(new KeyEventArgs(Keys.Space));
+            Assert(PadMap.Read(localPath).Slots[0][51]==288,"raw to keyboard recording");
+        }finally{File.Delete(localPath);}
+        LeaveEditor();
         SDL_DetachVirtualJoystick(id3);hub.Pump();ScanPads();Assert(devices.All(d=>d.Id!=id3) && active!=null,"hot unplug and device failover");
         SDL_DetachVirtualJoystick(id2);SDL_DetachVirtualJoystick(id);hub.Pump();ScanPads();Assert(devices.All(d=>!d.Virtual),"virtual device cleanup");
         Assert(saved.Values.Any(v=>v.drops>0 && !v.samples.Last().OK),"disconnect history retained");
@@ -104,8 +114,33 @@ public partial class MonitorForm{
         int fresh=Attach("Reconnected test",false,0x1240,0x7777);
         ScanPads();SelectPad(devices.Single(d=>d.Id==fresh));
         Assert(!CanMap && active.Standard && hub.gamepad!=IntPtr.Zero,"new controller after foreground resume");
+        OpenEditor();Assert(localMap && !CanMap,"standard controller opens local editor");
+        localPath=Path.Combine(OrbitSwap.Dir,Guid.NewGuid().ToString("N")+".tsv");padMap=new PadMap();
+        j=hub.joystick;
+        try{
+            LocalTick();SDL_SetJoystickVirtualButton(j,17,1);LocalTick();
+            Assert(localSource==19,"paddle source capture");
+            SDL_SetJoystickVirtualButton(j,17,0);LocalTick();SDL_SetJoystickVirtualButton(j,0,1);LocalTick();
+            Assert(LocalRules[19]==0,"released then pressed target");
+            TakeLocal(4);TakeLocal(288);Step(false,2);Assert(LocalRules.Count==0,"undo two local mappings");
+            Step(true,2);Assert(PadMap.Read(localPath).Slots[0].Count==2,"redo two saved mappings");
+            LocalClick(11);TakeLocal(1);TakeLocal(257);
+            Assert(LocalRules.Count==1 && PadMap.Read(localPath).Slots[0].Count==2,"independent local slots");
+            LocalClick(10);TakeLocal(5);TakeLocal(257);TakeLocal(2);TakeLocal(256+82);
+            configLocked=true;TakeLocal(9);Assert(localSource==-1 && LocalRules.Count==4,"locked local input disabled");
+            feedback="";configLocked=false;active.Name="Wireless Controller";aliases=new[]{"动作","竞速","射击",""};
+            TakeLocal(0);Shot("local");localSource=-1;
+            using(var output=new PadOutput()){
+                output.Start(active,0,new System.Collections.Generic.Dictionary<int,int>{{0,288}});
+                SetFocusState(false);output.Input.Pump();
+                Pad routed;
+                Assert(output.Input.Read(active,out routed) && routed.Down(4096),"selected SDL route survives dashboard pause");
+                SetFocusState(true);LocalTick();
+            }
+        }finally{File.Delete(localPath);}
+        LeaveEditor();
         SDL_DetachVirtualJoystick(fresh);hub.Pump();ScanPads();
-        Controller usb=new Controller{Vendor=0x37d7,Product=0x2401,Name="黑武士 5 Pro",VendorPort=true,Standard=true};
+        Controller usb=new Controller{Vendor=0x37d7,Product=0x2401,Name="飞智游戏手柄",VendorPort=true,Standard=true};
         SelectPad(usb);Receive(wire);Assert(CanMap,"recognized USB mapping interface with supported version");
         current.Firmware="7.2.0.0";Assert(!CanMap,"other firmware blocks writes");
         SelectPad(new Controller{Vendor=0x045e,Product=0x02e0,Name="Xbox Wireless Controller",Standard=true});

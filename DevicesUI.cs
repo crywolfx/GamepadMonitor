@@ -88,14 +88,9 @@ public partial class MonitorForm {
         a.Text("按键映射",179,92,19,White,true);
         Btn(a,202,"重新检测",752,73,120,39);
         a.Box(28,128,844,254,15,Panel,Line);
-        string reason=active==null?"请连接黑武士 5 Pro":!active.Vader?"当前手柄仅支持输入监测":
-            !active.VendorPort?"未找到唯一的飞智配置接口":!current.OK?"正在等待手柄响应":"当前固件暂不支持映射";
-        string note=active==null?"可使用 USB 数据线或 2.4 GHz 接收器。":!active.Vader?"蓝牙兼容模式和其他品牌手柄无法使用飞智配置接口。":
-            !active.VendorPort?"请只保留一个接口，然后重新检测。":!current.OK?"请唤醒手柄。若持续无响应，请退出其他配置软件。":
-            "当前固件为 "+current.Firmware+"，支持的版本为 7.1.5.4。";
-        a.Text(CanMap?"已就绪 · 黑武士 5 Pro":reason,450,192,23,CanMap?Mint:White,true,1);
-        a.Text(CanMap?"按下原键，松开后再按目标键。也可以用鼠标选择。":note,450,238,15,Sub,false,1);
-        Btn(a,205,CanMap?"进入按键录入":"查看手柄列表",264,285,194,46,true);
+        a.Text(active==null?"请连接游戏手柄":TrimText(active.Name,28),450,192,23,White,true,1);
+        a.Text("支持标准手柄和原始按钮录入，可映射到键盘、鼠标或虚拟手柄。",450,238,15,Sub,false,1);
+        Btn(a,205,CanMap?"进入板载映射":active!=null?"进入本机映射":"查看手柄列表",264,285,194,46,true);
         Btn(a,206,"配置命名",472,285,164,46);
         Guide(a,403);
     }
@@ -112,8 +107,8 @@ public partial class MonitorForm {
         if(h==201)picker=mapInfo=false;
         if(h==206)RenameSlots();
         if(h==205){
-            mapInfo=false;pickerPage=0;
-            if(CanMap){picker=false;OpenEditor();}
+            pickerPage=0;
+            if(active!=null){picker=false;OpenEditor();}else mapInfo=false;
         }
         if(h==202){nextSlot=0;nextCheck=0;}
         if(h==203)pickerPage--;
@@ -132,13 +127,13 @@ public partial class MonitorForm {
         a.Text("连接指南",52,y+30,17,White,true);
         string[] methods={"USB 有线","蓝牙","2.4 GHz 接收器"};
         string[] desc={"使用支持数据传输的 USB 线。在 PC 模式下连接，程序会自动检测。",
-            "在 Windows 里配对为游戏手柄。黑武士 5 Pro 可能显示为 Xbox Wireless Controller。",
+            "在 Windows 里配对为游戏手柄。实际名称取决于连接模式。",
             "插入对应的接收器并唤醒手柄。若同时使用 USB 线，建议先拔下闲置接收器。"};
         for(int i=0;i<3;i++){
             a.Text(methods[i],52,y+69+33*i,14,Blue,true);a.Text(desc[i],203,y+69+33*i,14,Sub);
         }
         a.Stroke(Line,1,51,y+157,848,y+157);
-        a.Text(hub.Enabled?"通用手柄可监测输入。飞智板载映射需要已识别的黑武士 5 Pro 有线或接收器接口及适配固件。":"仅 XInput 可用。请检查程序目录写权限及 SDL3.dll 的版本。",52,y+180,13,hub.Enabled?Muted:Orange);
+        a.Text(hub.Enabled?"通用手柄支持本机映射。板载写入仅在配置接口和固件匹配时可用。":"仅 XInput 可用。请检查程序目录写权限及 SDL3.dll 的版本。",52,y+180,13,hub.Enabled?Muted:Orange);
     }
     void Picker(Art a){
         if(mapInfo){MappingInfo(a);return;}

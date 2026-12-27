@@ -37,6 +37,7 @@ public partial class MonitorForm {
     void EnableMacros(){
         if(engine.Enabled){engine.Disable();return;}
         if(Guard())return;
+        if(padOutput!=null && padOutput.Rules.Values.Any(k=>k>=256 && macros.Any(m=>m.Trigger==k-256))){Say("请先关闭冲突的手柄输出");return;}
         if(macros.Count==0 || macroError){if(!macroError)macroNote="请先新建宏。";Invalidate();return;}
         if(MessageBox.Show(this,"将全局启用 "+macros.Count+" 条宏。所有键盘和鼠标共享触发键，已绑定的键会占用原功能。松开触发键后执行。切换窗口可中止当前序列。\n\n按 Ctrl + Alt + Pause 或从托盘可随时关闭。确认启用？","启用键鼠宏",MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
         try{engine.Enable(Handle,macros);}catch(Exception ex){macroNote=ex.Message;Invalidate();}

@@ -10,7 +10,7 @@ public partial class MonitorForm{
     void ScreenTest(string id){
         using(Bitmap b=new Bitmap(W,H)){using(Graphics g=Graphics.FromImage(b))Render(g,1);b.Save(id+".png",System.Drawing.Imaging.ImageFormat.Png);}
     }
-    static Controller FakeVader(string path,bool gamepad){return new Controller{Key=path,Vendor=0x37d7,Product=0x2401,Path=path,Standard=gamepad,Name="黑武士 5 Pro"};}
+    static Controller FakeVader(string path,bool gamepad){return new Controller{Key=path,Vendor=0x37d7,Product=0x2401,Path=path,Standard=gamepad,Name="飞智游戏手柄"};}
     static void Require(bool b,string title){if(!b)throw new Exception(title);Console.WriteLine("PASS "+title);}
     [STAThread]static void Main(){
         Application.EnableVisualStyles();
@@ -54,4 +54,3 @@ public partial class MonitorForm{
     }
 }
 }
-

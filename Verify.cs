@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Drawing;
 using System.Windows.Forms;
@@ -49,7 +49,7 @@ public partial class MonitorForm{
     Console.WriteLine("Simulated profile "+(actual.Slot+1)+" "+BitConverter.ToString(actual.Keys));
     using(var w=new MonitorForm(null)){
         w.SetFocusState(true);
-        w.SelectPad(new Controller{Name="黑武士 5 Pro",VendorPort=true,Standard=true,Vendor=0x37d7,Product=0x2401,Slot=0});
+        w.SelectPad(new Controller{Name="飞智游戏手柄",VendorPort=true,Standard=true,Vendor=0x37d7,Product=0x2401,Slot=0});
         w.hasInput=true;w.Receive(new Reading{OK=true,Stamp=DateTime.Now,Firmware="7.1.5.4",Bars=4,Power=1,Link="USB 有线"});
         Check(w.CanMap);w.devices.Add(w.active);w.aliases=new string[]{"竞速","动作","射击",""};w.Snap("v2home");w.editing=true;w.profile=actual;w.draft=(byte[])actual.Keys.Clone();
         w.notice="配置 "+(actual.Slot+1)+" 已读取。  切换配置会立即影响手柄。";w.OnPhysical(0);w.Snap("v2edit");w.LoadDraft(StarterNames[0],Starters[0]);Check(w.Dirty && w.draft.Take(8).SequenceEqual(Starters[0]));w.EditorClick(53);Check(!w.Dirty);
@@ -94,5 +94,3 @@ public partial class MonitorForm{
  }
 }
 }
-
-

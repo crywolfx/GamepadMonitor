@@ -5,8 +5,8 @@ using System.Security.Cryptography;
 
 [assembly:AssemblyTitle("星枢 ORBIT")]
 [assembly:AssemblyProduct("星枢 ORBIT")]
-[assembly:AssemblyVersion("6.0.0.0")]
-[assembly:AssemblyFileVersion("6.0.0.0")]
+[assembly:AssemblyVersion("6.1.0.0")]
+[assembly:AssemblyFileVersion("6.1.0.0")]
 
 namespace PadWatch {
 internal static class EmbeddedSDL {
@@ -28,6 +28,13 @@ internal static class EmbeddedSDL {
                 if(!File.Exists(path))File.Move(temp,path);
             }finally{if(File.Exists(temp))File.Delete(temp);}
         }
+    }
+    internal static void VirtualClient(){
+        Unpack("ViGEmClient-LICENSE.txt");
+        const string file="Orbit.ViGEmClient.dll";
+        Unpack(file);
+        if(OrbitRelease.Hash(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,file))!="00303F99E1968D523FBD08A7C691D60D145B7335059EC593947841D124C10875")
+            throw new InvalidDataException("虚拟输出组件校验失败");
     }
     internal static bool Ready(){
         Unpack("SDL3-LICENSE.txt");Unpack("SDL3.dll");

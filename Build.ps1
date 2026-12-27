@@ -26,13 +26,31 @@ try {
         try{[IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('SDL3.dll'),$lib)}finally{$archive.Dispose()}
     }
     if((Get-FileHash -LiteralPath $lib -Algorithm SHA256).Hash -ne '6CFFCF8ABEA2D0368AC7685E1E9BDF02A4F8D02BC33F623801F5898DE70C9AA1'){throw 'SDL3.dll checksum mismatch'}
-    $source='Art.cs','Shell.cs','History.cs','Frames.cs','Interactions.cs','QuickRepair.cs','DriverSource.cs','Controls52.cs','ControlPanel.cs','Maintenance.cs','DeviceControls.cs','Headset.cs','Inventory.cs','Overview.cs','OverviewModel.cs','OrbitArt.cs','DeskPage.cs','DeskPower.cs','MacroEditor.cs','Shortcuts.cs','Capture.cs','Device.cs','DevicesUI.cs','Diagram.cs','Editor.cs','EmbeddedSDL.cs','Layout.cs','Monitor.cs','Profiles.cs','SlotNames.cs','Universal.cs'
-    $flags='/nologo','/platform:x64','/optimize+','/win32manifest:app.manifest','/win32icon:app.ico',"/resource:$lib,SDL3.dll",'/resource:SDL3-LICENSE.txt,SDL3-LICENSE.txt'
+    $client=Join-Path $work 'Orbit.ViGEmClient.dll'
+    if(!(Test-Path $client)){
+        $package=Join-Path $work 'vigem.zip'
+        if(!(Test-Path $package)){
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://api.nuget.org/v3-flatcontainer/nefarius.vigem.client/1.21.256/nefarius.vigem.client.1.21.256.nupkg' -OutFile $package
+        }
+        if((Get-FileHash $package).Hash -ne 'FF460031B33E0882CD1166FE2D072D0FE97578480C61ED85DCCFA6C930FDB55E'){throw 'ViGEm package checksum mismatch'}
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive=[IO.Compression.ZipFile]::OpenRead($package)
+        $buffer=New-Object IO.MemoryStream
+        try{
+            $archive.GetEntry('lib/netstandard2.0/Nefarius.ViGEm.Client.dll').Open().CopyTo($buffer)
+            $stream=[Reflection.Assembly]::Load($buffer.ToArray()).GetManifestResourceStream('costura64.vigemclient.dll')
+            $dest=[IO.File]::Create($client)
+            try{$stream.CopyTo($dest)}finally{$dest.Dispose();$stream.Dispose()}
+        }finally{$buffer.Dispose();$archive.Dispose()}
+    }
+    if((Get-FileHash $client).Hash -ne '00303F99E1968D523FBD08A7C691D60D145B7335059EC593947841D124C10875'){throw 'ViGEm client checksum mismatch'}
+    $source='Updates.cs','PadMaps.cs','LocalEditor.cs','Art.cs','Shell.cs','History.cs','Frames.cs','Interactions.cs','QuickRepair.cs','DriverSource.cs','Controls52.cs','ControlPanel.cs','Maintenance.cs','DeviceControls.cs','Headset.cs','Inventory.cs','Overview.cs','OverviewModel.cs','OrbitArt.cs','DeskPage.cs','DeskPower.cs','MacroEditor.cs','Shortcuts.cs','Capture.cs','Device.cs','DevicesUI.cs','Diagram.cs','Editor.cs','EmbeddedSDL.cs','Layout.cs','Monitor.cs','Profiles.cs','SlotNames.cs','Universal.cs'
+    $flags='/nologo','/r:System.Runtime.Serialization.dll',"/resource:$client,Orbit.ViGEmClient.dll",'/resource:ViGEmClient-LICENSE.txt,ViGEmClient-LICENSE.txt','/platform:x64','/optimize+','/win32manifest:app.manifest','/win32icon:app.ico',"/resource:$lib,SDL3.dll",'/resource:SDL3-LICENSE.txt,SDL3-LICENSE.txt'
     & $compiler @flags /target:winexe "/out:$out\Orbit.exe" @source
     if($LASTEXITCODE -ne 0){throw 'Build failed.'}
     Copy-Item -LiteralPath Manual.txt,SDL3-LICENSE.txt -Destination $out
     $suites=@()
-    if($Test){$suites+='Checks','Verify','NamesTest','DeskTests','OrbitTests','ControlTests','HistoryTests'}
+    if($Test){$suites+='Checks','Verify','NamesTest','DeskTests','OrbitTests','ControlTests','HistoryTests','UpdateTests'}
     if($HardwareTest){$suites+='Field'}
     foreach($suite in $suites){
         $bin=Join-Path $work "$suite.exe"

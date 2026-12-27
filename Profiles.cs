@@ -141,7 +141,7 @@ public static partial class Device {
         }
         public void Identify(){
             Reading r=new Reading();
-            if(!Parse(Ask(1),r) || r.Firmware!="7.1.5.4")throw new IOException("映射仅适配黑武士 5 Pro 固件 7.1.5.4。");
+            if(!Parse(Ask(1),r) || r.Firmware!="7.1.5.4")throw new IOException("板载写入要求已适配的固件 7.1.5.4，请使用本机映射。");
         }
         byte Active(out ushort tag){
             byte[] versions=Ask(161);byte id=versions[6];
@@ -227,5 +227,3 @@ public static partial class Device {
     }
 }
 }
-
-

@@ -11,6 +11,7 @@ public partial class MonitorForm {
     int ShellHit(int x,int y){
         if(x<0){
             for(int i=0;i<4;i++)if(Inside(x+Rail,y,13,SectionY[i],150,44))return Sections[i];
+            if(Inside(x+Rail,y,14,484,148,40))return 506;
             if(Inside(x+Rail,y,14,531,148,46))return 501;
             return y<56?-1:0;
         }
@@ -99,12 +100,18 @@ public partial class MonitorForm {
             if(selected==i)a.Dot(146,y+22,2.5f,0xc9cfff);
         }
         Cosmos(a);
+        a.Box(14,484,148,40,10,offered!=null?0x4f52d5:hover==506?0x30385b:0x232841);
+        if(offered==null){
+            a.Stroke(0xbcc8ff,1.6f,36,495,36,507,31,502);a.Stroke(0xbcc8ff,1.6f,36,507,41,502);
+            a.Stroke(0xbcc8ff,1.6f,29,509,29,512,43,512,43,509);
+        }
+        a.Text(UpdateLabel,offered==null?57:88,504,offered==null?14:13,0xf2f4ff,true,offered==null?0:1);
         a.Box(14,531,148,46,11,configLocked?0x37316a:hover==501?0x30385b:0x232841);
         LockMark(a,36,554,configLocked?0xffcb87:0xaab7de,configLocked);
         a.Text(configLocked?"配置已锁定":"锁定配置",57,553,14,0xf0f2ff,true);
         a.Stroke(0x343952,1,20,594,155,594);
-        a.Dot(27,619,3.5f,focused?0x6ce6be:0xb7bed8);a.Text(focused?"监测中":"已暂停",39,618,12,0xd4dbf9);
-        a.Num("v6.0",152,618,12,0x9da5ca,true,2);
+        a.Dot(27,619,3.5f,padOutput!=null || focused?0x6ce6be:0xb7bed8);a.Text(padOutput!=null?"映射中":focused?"监测中":"已暂停",39,618,12,0xd4dbf9);
+        a.Num("v"+OrbitRelease.Current.ToString(2),152,618,12,0x9da5ca,true,2);
         a.g.TranslateTransform(Rail,0);
         a.Box(0,0,900,53,0,Panel);a.Stroke(Line,1,0,52,899,52);
         for(int i=0;i<2;i++){

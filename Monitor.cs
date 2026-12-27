@@ -34,7 +34,7 @@ public partial class MonitorForm: Form {
 
     public MonitorForm(EventWaitHandle evt){
         wake=evt;
-        Text="星枢 ORBIT 6.0.0";Name="PadWatch";
+        Text="星枢 ORBIT 6.1.0";Name="PadWatch";
         FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;
         DoubleBuffered=true;BackColor=Art.Ink(Art.Back);AutoScaleMode=AutoScaleMode.None;
         using(Graphics g=CreateGraphics()){
@@ -50,7 +50,7 @@ public partial class MonitorForm: Form {
         ContextMenuStrip menu=new ContextMenuStrip();
         menu.Items.Add("显示监测窗口",null,delegate{RestoreWindow();});
         InitOverview(menu);InitDesk(menu);
-        InitEditor(menu);InitGuard(menu);
+        InitEditor(menu);InitGuard(menu);InitUpdates(menu);InitLocal(menu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出星枢",null,delegate{Close();});
         tray.ContextMenuStrip=menu;
@@ -58,8 +58,13 @@ public partial class MonitorForm: Form {
         tray.BalloonTipClicked+=delegate{RestoreWindow();};
         KeyPreview=true;
         timer.Tick+=delegate{Tick();};
-        Shown+=delegate{tray.Visible=true;timer.Interval=16;timer.Start();Tick();};
+        Shown+=delegate{StartTray();};
         FormClosed+=delegate{closing=true;timer.Stop();ReleaseFrames();if(orbitScene!=null)orbitScene.Dispose();hub.Quit();tray.Visible=false;tray.Dispose();menu.Dispose();if(trayIcon!=null)trayIcon.Dispose();tips.Dispose();};
+    }
+    void StartTray(){tray.Visible=true;timer.Interval=16;timer.Start();Tick();}
+    internal void StartHidden(){HomeTab();StartTray();FormClosed+=delegate{Application.ExitThread();};}
+    internal void Updated(string id,bool restored){
+        OrbitSwap.Complete(id);Say(restored?"新版启动失败，已恢复之前的版本":"已更新至 v"+OrbitRelease.Current.ToString(3));
     }
     void RestoreWindow(){
         Show();WindowState=FormWindowState.Normal;Activate();BringToFront();timer.Interval=16;nextSlot=0;
@@ -76,11 +81,13 @@ public partial class MonitorForm: Form {
         if(feedback!="" && clock.ElapsedMilliseconds>=feedbackUntil){feedback="";JournalChanged();}
         if(wake!=null && wake.WaitOne(0))RestoreWindow();
         long now=clock.ElapsedMilliseconds;
+        if(now>=dueUpdate && wake!=null)CheckUpdates(false);
         bool visible=Visible && WindowState==FormWindowState.Normal;
         if(!focused || !visible){
             if(timer.Interval!=350)timer.Interval=350;
             return;
         }
+        if(localMap){LocalTick();return;}
         if(overview){OverviewTick(now);return;}
         if(desk){timer.Interval=300;RefreshDesk(false);return;}
         int period=visible && !details?16:visible?150:450;
@@ -164,6 +171,7 @@ public partial class MonitorForm: Form {
         if(y<53 || x<0)return ShellHit(x,y);
         if(overview)return OverviewHit(x,y);
         if(desk)return DeskHit(x,y);
+        if(localMap)return LocalHit(x,y);
         if(editing)return EditorHit(x,y);
         if(picker)return PickerHit(x,y);
         if(details){
@@ -182,6 +190,7 @@ public partial class MonitorForm: Form {
         if(UpdateDrag(x,y))return;
         if(hover!=h){hover=h;Cursor=h>0?Cursors.Hand:Cursors.Default;Invalidate();}
         string t=h==1?"窗口置顶  Ctrl+T":h==2?"最小化到系统托盘":h==3?"收起到托盘 · 右键托盘图标可退出":h==4?"重新查询手柄  F5":h==7?"按键映射  Ctrl+M":"";
+        if(h==506)t=offered!=null?"校验后原位更新并重启，保留本地配置":updateNote==""?"从 GitHub 检查新版本":updateNote;
         if(h==501)t="锁定或解锁配置  Ctrl+Shift+L";
         if(h==502)t=(past.Count==0?"撤销":"撤销 "+past.Last().Label)+"  Ctrl+Z";
         if(h==503)t=(future.Count==0?"重做":"重做 "+future.Last().Label)+"  Ctrl+Y";
@@ -200,6 +209,7 @@ public partial class MonitorForm: Form {
         base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;
         int h=Hit((int)(e.X/zoom)-Rail,(int)(e.Y/zoom));
         if(overview && BeginDrag(h,(int)(e.X/zoom)-Rail,(int)(e.Y/zoom)))return;
+        if(h==506){CheckUpdates(true);return;}
         if(h==501){ToggleGuard();return;}
         if(h==502 || h==503){Step(h==503);return;}
         if(h==504){HistoryMenu();return;}
@@ -209,6 +219,7 @@ public partial class MonitorForm: Form {
         else if(h==2 || h==3)Hide();
         else if(h==400)HomeTab();
         else if(h==300 || h==301)ShowDesk(h==301);
+        else if(localMap)LocalClick(h);
         else if(overview)OverviewClick(h);
         else if(desk)DeskClick(h);
         else if(picker)PickerClick(h);
@@ -237,7 +248,8 @@ public partial class MonitorForm: Form {
             if(e.Control && e.KeyCode==Keys.T)TopMost=!TopMost;
             return;
         }
-        if(e.KeyCode==Keys.F2)RenameSlots();
+        if(e.KeyCode==Keys.F2 && (!localMap || localSource<0))RenameSlots();
+        if(localMap){LocalKey(e);return;}
         if(e.KeyCode==Keys.F5){if(editing)StartAction(-1,false,false);else Manual();}
         if(e.Control && e.KeyCode==Keys.M)OpenEditor();
         if(e.KeyCode==Keys.Escape){if(picker)picker=mapInfo=false;else if(editing && pending>=0){ResetEntry();}else if(editing)LeaveEditor();else if(details)details=false;else Hide();}
@@ -249,13 +261,20 @@ public partial class MonitorForm: Form {
 static class Program {
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args){
-        if(args.Length!=0 && MonitorForm.LockedFile(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"orbit-lock.txt"))){Environment.ExitCode=5;return;}
-        if(args.Length!=0){Environment.ExitCode=Maintenance.DriverEntry(args);return;}
+        if(args.Length>0 && (args[0]=="--orbit-swap" || args[0]=="--orbit-swap-tray")){Environment.ExitCode=OrbitSwap.Apply(args);return;}
+        bool hidden=args.Length==1 && args[0]=="--tray";
+        bool updated=args.Length==2 && (args[0]=="--orbit-ready-tray" || args[0]=="--orbit-ready" || args[0]=="--orbit-restored") && OrbitSwap.Token(args[1]);
+        if(!hidden && !updated && args.Length!=0 && MonitorForm.LockedFile(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"orbit-lock.txt"))){Environment.ExitCode=5;return;}
+        if(!hidden && !updated && args.Length!=0){Environment.ExitCode=Maintenance.DriverEntry(args);return;}
         bool first;
-        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_v60",out first)){
-            if(!first){wake.Set();return;}
+        using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit_Desktop_Stable",out first)){
+            if(!first){if(!hidden)wake.Set();return;}
             SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MonitorForm(wake));
+            using(var window=new MonitorForm(wake)){
+                if(updated && args[0]=="--orbit-ready-tray"){hidden=true;window.Updated(args[1],false);}
+                else if(updated)window.Shown+=delegate{window.Updated(args[1],args[0]=="--orbit-restored");};
+                if(hidden){window.StartHidden();Application.Run();}else Application.Run(window);
+            }
         }
     }
 }

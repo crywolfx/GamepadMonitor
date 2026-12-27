@@ -44,7 +44,7 @@ public partial class MonitorForm {
             if(File.Exists(lockPath))File.Replace(tmp,lockPath,null);else File.Move(tmp,lockPath);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
         configLocked=value;
-        if(value){CancelDrag();StopStream();ResetEntry();}
+        if(value){localSource=-1;CancelDrag();StopStream();ResetEntry();}
         Say(value?"配置已锁定，监测仍在运行":"已解锁配置");
     }
     void ToggleGuard(){

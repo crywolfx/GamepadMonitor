@@ -42,7 +42,7 @@ public partial class MonitorForm {
                 w.delta=new DeskDevice{Key=audio,Link="2.4 GHz",Percent=83,Source="耳机上报",State=0};
                 w.gear.Add(new DeskDevice{Key=mouse,Name="罗技 G Pro Wireless",Mouse=true,Link="2.4 GHz",Percent=68,Millivolts=3910,State=0});
                 w.gear.Add(new DeskDevice{Key=kb,Name="PMO Wave75",Link="2.4 GHz",Percent=18,Source="键盘上报"});
-                var pad=new Item{Name="黑武士 5 Pro",Id="pad",Kind="手柄",Route=1,Rank=0,Class="VID_37D7&PID_2401"};
+                var pad=new Item{Name="飞智游戏手柄",Id="pad",Kind="手柄",Route=1,Rank=0,Class="VID_37D7&PID_2401"};
                 ApplyPad(pad,new Reading{Link="2.4 GHz 接收器",Power=0,Bars=4,OK=true});
                 w.pads.Add(pad);w.stamp="09:42:18";w.Rebuild();
                 Require(w.catalog.Main.Count==8 && w.catalog.Sound.Count==4 && w.catalog.All.Count==11,"separate grouped and full counts");
